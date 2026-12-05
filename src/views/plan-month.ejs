@@ -2,15 +2,7 @@
 <div class="page-head no-print">
   <h1>
     <a class="nav-arrow" href="<%= prevUrl %>" aria-label="Vormonat">‹</a>
-    <form method="get" action="/plan/go" class="month-picker js-month-picker">
-      <input type="hidden" name="userId" value="<%= target.id %>">
-      <input type="hidden" name="view" value="month">
-      <label class="month-picker-label" title="Monat wählen">
-        <span class="month-picker-text">Dienstplan <%= monthLabel(data.month) %> <span class="caret" aria-hidden="true">▾</span></span>
-        <input type="month" name="ym" value="<%= data.month %>" class="month-picker-input" aria-label="Monat wählen" required>
-      </label>
-      <noscript><button type="submit" class="btn">Anzeigen</button></noscript>
-    </form>
+    <%- include('partials/month-picker', { userId: target.id, year: year, month: month, todayKey: todayKey }) %>
     <a class="nav-arrow" href="<%= nextUrl %>" aria-label="Folgemonat">›</a>
   </h1>
   <p class="muted"><%= target.displayName %><%= target.position ? ' · ' + target.position : '' %></p>

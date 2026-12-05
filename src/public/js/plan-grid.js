@@ -250,25 +250,37 @@
     }
   });
 
-  // Monats-Picker: Klick auf den Titel öffnet die Monatsauswahl, Auswahl springt direkt dorthin
-  document.querySelectorAll('.js-month-picker').forEach(function (form) {
-    var input = form.querySelector('.month-picker-input');
-    var label = form.querySelector('.month-picker-label');
-    if (!input || !label) return;
-    if (input.type !== 'month') {
-      // Browser ohne Monatsauswahl (z. B. Firefox): Feld sichtbar machen, Eingabe als JJJJ-MM
-      input.classList.add('visible');
-      input.placeholder = 'JJJJ-MM';
+  // Monats-Picker: ‹ › wechseln das Jahr im aufgeklappten Feld, ein Monat springt direkt dorthin
+  document.querySelectorAll('.js-month-picker').forEach(function (picker) {
+    var base = picker.dataset.base;
+    var shownYear = Number(picker.dataset.year);
+    var currentYear = Number(picker.dataset.year);
+    var currentMonth = picker.dataset.month;
+    var todayKey = picker.dataset.today;
+    var yearLabel = picker.querySelector('.js-mp-year');
+    function render() {
+      yearLabel.textContent = shownYear;
+      picker.querySelectorAll('.mp-month').forEach(function (a) {
+        a.href = base + shownYear + '/' + a.dataset.m;
+        a.classList.toggle('current', shownYear === currentYear && a.dataset.m === currentMonth);
+        a.classList.toggle('today', shownYear + '-' + a.dataset.m === todayKey);
+      });
     }
-    label.addEventListener('click', function (e) {
-      if (input.type === 'month' && typeof input.showPicker === 'function') {
+    function step(delta) {
+      return function (e) {
         e.preventDefault();
-        try { input.showPicker(); } catch (err) { input.focus(); }
-      }
+        shownYear += delta;
+        render();
+      };
+    }
+    picker.querySelector('.js-mp-prev').addEventListener('click', step(-1));
+    picker.querySelector('.js-mp-next').addEventListener('click', step(1));
+    picker.addEventListener('toggle', function () {
+      if (!picker.open) { shownYear = currentYear; render(); }
     });
-    input.addEventListener('change', function () {
-      if (/^\d{4}-\d{2}$/.test(input.value)) form.submit();
-    });
+    // Schließen bei Klick außerhalb oder Escape
+    document.addEventListener('click', function (e) { if (picker.open && !picker.contains(e.target)) picker.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && picker.open) picker.open = false; });
   });
 
   // Mitarbeiterauswahl wechselt sofort

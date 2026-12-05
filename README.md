@@ -48,7 +48,7 @@ Jede Änderung wird mit Zeitpunkt, Person, alt → neu und optionalem Grund in `
 Baumschulenstraße, Kreuzberg und Nacht sind der 2. Arbeitsplatz und werden separat zusammengezählt.
 Kürzel mit Medikamentengabe (FDWM, SDWM, FMM, SMM) tragen beim Auswählen automatisch 2 Stunden in die Stundenzeile
 des Standorts ein, wenn sie an dem Tag noch leer ist („Auto-Std.“, unter „Dienstkürzel“ änderbar).
-Ein Klick auf „Dienstplan <Monat>“ oben links öffnet eine Monatsauswahl.
+Ein Klick auf „Dienstplan <Monat>“ oben links öffnet eine Monatsauswahl (Jahr mit ‹ › wechseln, Monat anklicken).
 Kürzel, Uhrzeiten und Farben pflegt die PDL unter „Dienstkürzel“. Neue Standardkürzel werden bei bestehenden
 Daten automatisch ergänzt; ältere Daten (Mehrarbeit in Stunden, Kürzel NS) werden beim Lesen umgerechnet.
 

@@ -441,6 +441,9 @@ describe('Monats-Picker', () => {
     res = await pdl.get(`/plan/go?view=month&ym=2026-11&userId=${ben.id}`);
     assert.equal(res.headers.location, `/plan/${ben.id}/2026/11`);
     const page = await agent.get(`/plan/${anna.id}/2026/09`);
-    assert.match(page.text, /type="month" name="ym" value="2026-09"/);
+    // Picker: 12 Monatslinks des angezeigten Jahres + Jahreswechsel
+    assert.match(page.text, /class="mp-month current"[^>]*href="\/plan\/[^"]+\/2026\/09"/);
+    assert.match(page.text, new RegExp(`href="/plan/${anna.id}/2025/09" aria-label="Vorjahr"`));
+    assert.equal((page.text.match(/class="mp-month[ "]/g) || []).length, 12);
   });
 });

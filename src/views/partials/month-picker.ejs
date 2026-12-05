@@ -1,0 +1,23 @@
+<%
+  // Eigener Monats-Picker: Klick auf den Titel klappt Jahr (‹ › zum Wechseln) und 12 Monate auf.
+  // Funktioniert ohne JavaScript (details/summary + Links); mit JS wechselt ‹ › das Jahr im Feld.
+  const base = '/plan/' + userId + '/';
+  const short = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+%>
+<details class="month-picker js-month-picker" data-base="<%= base %>" data-year="<%= year %>" data-month="<%= pad2(month) %>" data-today="<%= todayKey %>">
+  <summary title="Monat wählen">Dienstplan <%= monthLabel(year + '-' + pad2(month)) %> <span class="caret" aria-hidden="true">▾</span></summary>
+  <div class="mp-panel" role="dialog" aria-label="Monat wählen">
+    <div class="mp-year">
+      <a class="mp-step js-mp-prev" href="<%= base %><%= year - 1 %>/<%= pad2(month) %>" aria-label="Vorjahr">‹</a>
+      <span class="mp-year-label js-mp-year"><%= year %></span>
+      <a class="mp-step js-mp-next" href="<%= base %><%= year + 1 %>/<%= pad2(month) %>" aria-label="Folgejahr">›</a>
+    </div>
+    <div class="mp-months">
+      <% short.forEach(function (name, i) { const m = i + 1; const key = year + '-' + pad2(m); %>
+        <a class="mp-month<%= m === month ? ' current' : '' %><%= key === todayKey ? ' today' : '' %>"
+           data-m="<%= pad2(m) %>" href="<%= base %><%= year %>/<%= pad2(m) %>" title="<%= MONTH_NAMES[i] %>"><%= name %></a>
+      <% }) %>
+    </div>
+    <a class="mp-today-link" href="<%= base %><%= todayKey.replace('-', '/') %>">Aktueller Monat</a>
+  </div>
+</details>

@@ -59,6 +59,7 @@ export default function planRoutes(ctx) {
       year, month, monthKey, data, target: req.target,
       prevUrl: monthUrl(req.target.id, prevMonthKey(monthKey)),
       nextUrl: monthUrl(req.target.id, nextMonthKey(monthKey)),
+      todayKey: currentYearMonth().monthKey,
       ...(await commonLocals(req)),
     });
   });
