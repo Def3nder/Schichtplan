@@ -66,6 +66,8 @@ export function createApp(config) {
     referrerPolicy: { policy: 'same-origin' },
   }));
   app.use('/static', express.static(path.join(here, 'public'), { maxAge: config.isProd ? '1h' : 0 }));
+  // Favicon auch unter /favicon.ico (Browser fragen dort ohne Link-Angabe nach), ohne Session
+  app.get('/favicon.ico', (req, res) => res.sendFile('favicon.ico', { root: path.join(here, 'public'), maxAge: '7d' }));
   // Statuscheck für update.sh/Monitoring: ohne Anmeldung und vor der Session (legt keine Sitzung an)
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));

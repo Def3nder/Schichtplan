@@ -500,3 +500,16 @@ describe('Statuscheck', () => {
     assert.equal(res.headers['set-cookie'], undefined);
   });
 });
+
+describe('Favicon', () => {
+  test('/favicon.ico, SVG und Apple-Icon werden ohne Anmeldung ausgeliefert und verlinkt', async () => {
+    const ico = await request(app).get('/favicon.ico');
+    assert.equal(ico.status, 200);
+    assert.equal(ico.headers['set-cookie'], undefined);
+    assert.equal((await request(app).get('/static/favicon.svg')).status, 200);
+    assert.equal((await request(app).get('/static/apple-touch-icon.png')).status, 200);
+    const login = await request(app).get('/login');
+    assert.match(login.text, /rel="icon" href="\/static\/favicon.svg"/);
+    assert.match(login.text, /rel="apple-touch-icon"/);
+  });
+});

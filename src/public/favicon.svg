@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Dienstplan</title>
+  <!-- Kalenderblatt mit Herz in den DomusVita-Farben (Dunkelblau #205890, Hellblau #60B0E8) -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#205890"/>
+  <rect x="11" y="16" width="42" height="37" rx="6" fill="#ffffff"/>
+  <rect x="11" y="16" width="42" height="11" rx="6" fill="#60B0E8"/>
+  <rect x="11" y="22" width="42" height="5" fill="#60B0E8"/>
+  <rect x="19" y="9" width="6" height="12" rx="3" fill="#ffffff"/>
+  <rect x="39" y="9" width="6" height="12" rx="3" fill="#ffffff"/>
+  <path d="M32 49 C24 44 19.5 40 21.5 35.5 C23 32 28 31.5 32 35.5 C36 31.5 41 32 42.5 35.5 C44.5 40 40 44 32 49 Z" fill="#205890"/>
+</svg>
