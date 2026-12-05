@@ -513,3 +513,27 @@ describe('Favicon', () => {
     assert.match(login.text, /rel="apple-touch-icon"/);
   });
 });
+
+describe('Installierbare App (PWA)', () => {
+  test('Manifest, Icons und Service Worker werden ausgeliefert und verlinkt', async () => {
+    const login = await request(app).get('/login');
+    assert.match(login.text, /rel="manifest" href="\/static\/manifest.webmanifest"/);
+    assert.match(login.text, /src="\/static\/js\/pwa.js\?v=/);
+    const man = await request(app).get('/static/manifest.webmanifest');
+    assert.equal(man.status, 200);
+    const manifest = JSON.parse(man.text);
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, '/');
+    const sizes = manifest.icons.map((i) => `${i.sizes}/${i.purpose}`);
+    assert.ok(sizes.includes('192x192/any') && sizes.includes('512x512/any') && sizes.includes('512x512/maskable'));
+    for (const icon of manifest.icons) {
+      assert.equal((await request(app).get(icon.src)).status, 200, icon.src);
+    }
+    const sw = await request(app).get('/sw.js');
+    assert.equal(sw.status, 200);
+    assert.match(sw.headers['content-type'], /javascript/);
+    assert.equal(sw.headers['cache-control'], 'no-cache');
+    assert.equal(sw.headers['set-cookie'], undefined);
+    assert.match(sw.text, /addEventListener\('fetch'/);
+  });
+});

@@ -1,5 +1,6 @@
 </main>
 <div id="save-status" class="save-status no-print" role="status" aria-live="polite" hidden></div>
+<script src="/static/js/pwa.js?v=<%= assetVersion %>" defer></script>
 <% if (locals.scripts) { scripts.forEach(function (s) { %><script src="<%= s %>?v=<%= assetVersion %>" defer></script>
 <% }) } %>
 </body>
