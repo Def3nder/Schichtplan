@@ -32,8 +32,11 @@ h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
 .print-only { display: none; }
 [hidden] { display: none !important; }
 
-/* Topbar */
+/* Topbar – fest am oberen Rand (wie WebArchiv): Safari ab iOS 26 färbt die Statusleiste nicht mehr
+   per theme-color, sondern mit der Farbe einer oben klebenden Leiste. Ohne sticky zeigt es dort den
+   hellen Seitenhintergrund mit weichem Übergang in die blaue Leiste. */
 .topbar {
+  position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
   background: var(--accent); color: #fff; padding: .55rem 1.25rem;
 }
@@ -238,8 +241,12 @@ table.codes .new-row select[name^="category_"] { margin-top: .25rem; display: bl
 @media (max-width: 760px) {
   html { font-size: 14px; }
   .container { padding: .75rem; }
-  .topbar { padding: .5rem .75rem; gap: .5rem; }
-  .userbox { width: 100%; justify-content: flex-end; }
+  /* Feste Leiste kompakt halten: Menü in einer waagerecht wischbaren Zeile, darunter Name/Abmelden */
+  .topbar { padding: .4rem .75rem; gap: .15rem .5rem; }
+  .mainnav { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .mainnav::-webkit-scrollbar { display: none; }
+  .mainnav a { white-space: nowrap; }
+  .userbox { width: 100%; justify-content: flex-end; font-size: .85rem; }
   .c-name.sticky-1 { width: 7.5rem; min-width: 7.5rem; max-width: 7.5rem; }
   .sticky-2 { left: 7.5rem; }
   .c-hours { min-width: 6.2rem; }
