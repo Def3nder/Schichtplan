@@ -9,6 +9,18 @@ function safeNext(next) {
   return typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : '/';
 }
 
+/** Rücksprungziel für "Abbrechen": Pfad aus dem Referer, nur gleiche Seite, sonst "/". */
+function backFromReferer(req) {
+  try {
+    const host = req.get('host');
+    const ref = new URL(req.get('referer') || '', `${req.protocol}://${host}`);
+    if (ref.host !== host || ref.pathname === '/account/password') return '/';
+    return safeNext(ref.pathname + ref.search);
+  } catch {
+    return '/';
+  }
+}
+
 export default function authRoutes(ctx) {
   const router = Router();
   const loginLimiter = rateLimit({
@@ -58,7 +70,7 @@ export default function authRoutes(ctx) {
   });
 
   router.get('/account/password', requireAuth, (req, res) => {
-    res.render('account-password', { title: 'Passwort ändern', error: null });
+    res.render('account-password', { title: 'Passwort ändern', error: null, back: backFromReferer(req) });
   });
 
   router.post('/account/password', requireAuth, async (req, res, next) => {
@@ -67,9 +79,13 @@ export default function authRoutes(ctx) {
       if (newPassword !== newPassword2) throw Object.assign(new Error('Die neuen Passwörter stimmen nicht überein.'), { status: 400 });
       await ctx.services.users.changeOwnPassword(req.user, currentPassword, newPassword);
       req.flash('success', 'Passwort wurde geändert.');
-      return res.redirect('/');
+      return res.redirect(safeNext(req.body.back));
     } catch (err) {
-      if (err.status === 400) return res.status(400).render('account-password', { title: 'Passwort ändern', error: err.message });
+      if (err.status === 400) {
+        return res.status(400).render('account-password', {
+          title: 'Passwort ändern', error: err.message, back: safeNext(req.body.back),
+        });
+      }
       return next(err);
     }
   });

@@ -475,3 +475,19 @@ describe('Monats-Picker', () => {
     assert.equal((page.text.match(/class="mp-month[ "]/g) || []).length, 12);
   });
 });
+
+describe('Passwort ändern', () => {
+  test('Dialog hat „Abbrechen“ zurück zur vorherigen Seite (nur eigene Seite)', async () => {
+    const agent = await login('anna');
+    let page = await agent.get('/account/password')
+      .set('Host', 'dienstplan.test').set('Referer', `http://dienstplan.test/plan/${anna.id}/2026/09`);
+    assert.equal(page.status, 200);
+    assert.match(page.text, new RegExp(`<a class="btn" href="/plan/${anna.id}/2026/09">Abbrechen</a>`));
+    // fremde Seite als Referer -> zurück zur Startseite
+    page = await agent.get('/account/password').set('Host', 'dienstplan.test').set('Referer', 'https://evil.example/x');
+    assert.match(page.text, /<a class="btn" href="\/">Abbrechen<\/a>/);
+    // ohne Referer
+    page = await agent.get('/account/password');
+    assert.match(page.text, /<a class="btn" href="\/">Abbrechen<\/a>/);
+  });
+});

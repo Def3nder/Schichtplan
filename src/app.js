@@ -62,6 +62,8 @@ export function createApp(config) {
       },
     },
     hsts: config.isProd,
+    // Referer nur innerhalb der App (für „Abbrechen“ zurück zur vorherigen Seite), nie an fremde Seiten
+    referrerPolicy: { policy: 'same-origin' },
   }));
   app.use('/static', express.static(path.join(here, 'public'), { maxAge: config.isProd ? '1h' : 0 }));
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
