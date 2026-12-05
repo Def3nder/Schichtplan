@@ -53,6 +53,7 @@ Kürzel mit Medikamentengabe (FDWM, SDWM, FMM, SMM) zählen beim Auswählen auto
 des Standorts dazu (früh + spät = 4 h) und ziehen sie beim Entfernen wieder ab („Auto-Std.“, unter „Dienstkürzel“
 änderbar). Ältere Einträge in den früheren Zeilen „Baumschulenstraße“/„Kreuzberg“ werden nach Kürzel (S… = spät)
 zugeordnet.
+Ist ein Tag mit „F“ oder „WF“ markiert und sonst nichts eingetragen, wird die ganze Tagesspalte kräftig gelb.
 Ein Klick auf „Dienstplan <Monat>“ oben links öffnet eine Monatsauswahl (Jahr mit ‹ › wechseln, Monat anklicken).
 Kürzel, Uhrzeiten und Farben pflegt die PDL unter „Dienstkürzel“. Neue Standardkürzel werden bei bestehenden
 Daten automatisch ergänzt; ältere Daten (Mehrarbeit in Stunden, Kürzel NS) werden beim Lesen umgerechnet.

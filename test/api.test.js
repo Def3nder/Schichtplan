@@ -366,6 +366,12 @@ describe('2. Arbeitsplatz (Baumschulenstraße/Kreuzberg früh+spät, Nacht) und 
     assert.equal(res.status, 200);
     assert.equal(res.body.days.find((d) => d.date === '2026-09-24').shift, 'F');
     assert.equal(res.body.plan, before.plan);
+    // freier Tag: Spalte im Raster gelb, solange nichts weiter eingetragen ist
+    assert.equal(res.body.days.find((d) => d.date === '2026-09-24').freeDay, true);
+    const page = await agent.get(`/plan/${ben.id}/2026/09`);
+    assert.match(page.text, /class="day free-day"[^>]*data-col="2026-09-24"/);
+    const res2 = await patchDay(agent, ben.id, '2026-09-24', { overtimeMinutes: 15, version: res.body.version });
+    assert.equal(res2.body.days.find((d) => d.date === '2026-09-24').freeDay, false);
   });
 
   test('Formular-Fallback speichert früh/spät, Stunden und Nacht; Auto-Stunden greifen auch dort', async () => {

@@ -11,6 +11,7 @@
   --neg: #c62828;
   --weekend: #d9d9d9;
   --holiday: #fff3b8;
+  --free-day: #ffff00;
   --missing: #7f7f7f;
   --ok: #2e7d32;
   --radius: 6px;
@@ -138,6 +139,8 @@ table.grid .weekday-row th { font-weight: 400; color: var(--muted); height: 1.4r
 table.grid .day { width: 2.75rem; min-width: 2.75rem; }
 table.grid .weekend { background: var(--weekend); }
 table.grid .holiday { background: var(--holiday); }
+/* Freier Tag (F/WF ohne weitere Einträge): ganze Spalte in kräftigem Gelb, vor Wochenende/Feiertag */
+table.grid .day.free-day, table.grid thead th.day.free-day, table.grid .cell-ot.free-day { background: var(--free-day); }
 table.grid .missing { background: var(--missing); }
 table.grid thead th.weekend { background: var(--weekend); color: var(--text); }
 table.grid thead th.holiday { background: var(--holiday); color: var(--text); cursor: help; }

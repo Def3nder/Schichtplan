@@ -58,6 +58,9 @@ export const hourFieldForSite = (fieldOrSite) => {
   return HOUR_ROWS.find((r) => r.site === site)?.field || null;
 };
 
+/** Kürzel der Planzeile, die einen freien Tag markieren (Spalte wird gelb, wenn sonst nichts eingetragen ist). */
+export const FREE_DAY_CODES = ['F', 'WF'];
+
 /** Umbenannte Kürzel (alt -> neu), werden beim Lesen gespeicherter Daten angewendet. */
 export const CODE_RENAMES = { NS: 'NST' };
 

@@ -113,6 +113,10 @@
       grid.querySelectorAll('[data-f="extra-' + f + '-hours"]').forEach(function (el) { el.textContent = fmtH(d.extras[f].hours); });
     });
     d.days.forEach(function (day) {
+      // Freier Tag (F/WF ohne weitere Einträge): Spalte gelb ein-/ausschalten
+      grid.querySelectorAll('[data-col="' + day.date + '"]').forEach(function (cell) {
+        cell.classList.toggle('free-day', Boolean(day.freeDay));
+      });
       var run = grid.querySelector('[data-run="' + day.date + '"]');
       if (run) {
         run.textContent = hasBalance ? fmtH(day.runningBalance) : '';

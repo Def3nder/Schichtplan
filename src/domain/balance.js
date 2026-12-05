@@ -5,7 +5,7 @@ import {
   WEEKDAY_SHORT, compareMonthKeys, isWeekend, isWorkday, monthDates, nextMonthKey, parseMonthKey, weekdayIndex,
 } from './calendar.js';
 import { holidayMap } from './holidays.js';
-import { EXTRA_FIELDS, HOUR_FIELDS } from './shiftRows.js';
+import { EXTRA_FIELDS, FREE_DAY_CODES, HOUR_FIELDS } from './shiftRows.js';
 
 export const hoursToMinutes = (h) => Math.round(Number(h || 0) * 60);
 /** Minuten -> Stunden, auf 2 Nachkommastellen gerundet (nur für Ausgabe). */
@@ -82,6 +82,9 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
       overtimeMinutes: oMin,
       runningMinutes: running,
       ...extraValues,
+      // Freier Tag: F/WF in der Planzeile und an dem Tag sonst nichts eingetragen
+      freeDay: FREE_DAY_CODES.includes(shift) && oMin === 0
+        && EXTRA_FIELDS.every((f) => !extraValues[f]) && HOUR_FIELDS.every((f) => !extraValues[f]),
     });
   }
 
@@ -150,6 +153,7 @@ export function toApiResult(r) {
       overtime: minutesToHours(d.overtimeMinutes),
       overtimeMinutes: d.overtimeMinutes,
       runningBalance: minutesToHours(d.runningMinutes),
+      freeDay: Boolean(d.freeDay),
       ...Object.fromEntries(EXTRA_FIELDS.map((f) => [f, d[f] ?? null])),
       ...Object.fromEntries(HOUR_FIELDS.map((f) => [f, minutesToHours(d[f] ?? 0)])),
     })),

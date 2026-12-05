@@ -205,3 +205,25 @@ test('Ältere Kürzel-Kategorien Baumschulenstraße/Kreuzberg werden früh/spät
   assert.equal(hourFieldForSite('kreuzbergEarly'), 'kreuzbergHours');
   assert.equal(hourFieldForSite('night'), null);
 });
+
+test('Freier Tag: F/WF ohne weitere Einträge', () => {
+  const days = {
+    '2026-09-01': { shift: 'F' },
+    '2026-09-02': { shift: 'WF' },
+    '2026-09-03': { shift: 'F', overtimeMinutes: 30 },
+    '2026-09-04': { shift: 'WF', night: 'NST' },
+    '2026-09-07': { shift: 'F', baumschulenHours: 2 },
+    '2026-09-08': { shift: 'F6' },
+    '2026-09-05': { shift: 'F' }, // Samstag: auch markiert
+  };
+  const r = toApiResult(computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days, carryInMinutes: 0 }));
+  const free = Object.fromEntries(r.days.map((d) => [d.date, d.freeDay]));
+  assert.equal(free['2026-09-01'], true);
+  assert.equal(free['2026-09-02'], true);
+  assert.equal(free['2026-09-03'], false); // Mehrarbeit
+  assert.equal(free['2026-09-04'], false); // Nacht
+  assert.equal(free['2026-09-07'], false); // Stunden 2. Arbeitsplatz
+  assert.equal(free['2026-09-08'], false); // kein F/WF
+  assert.equal(free['2026-09-05'], true);
+  assert.equal(free['2026-09-06'], false); // leer
+});
