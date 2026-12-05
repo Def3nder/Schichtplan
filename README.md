@@ -14,7 +14,7 @@ npm run seed                # Dienstkürzel + PDL-Admin anlegen (fragt Benutzern
 npm run dev                 # http://localhost:3000
 ```
 
-- `npm run seed -- --demo` legt zusätzlich den Mitarbeiter `demo` mit dem Referenzplan September 2026 an.
+- `npm run seed:demo` legt zusätzlich den Mitarbeiter `demo` mit dem Referenzplan September 2026 an.
 - `npm test` startet alle Tests (Feiertage, Saldo-Berechnung, API/Berechtigungen).
 - `npm start` für den Betrieb (`NODE_ENV=production` → Secure-Cookie, `SESSION_SECRET` Pflicht, HTTPS vorausgesetzt;
   hinter einem Reverse-Proxy `TRUST_PROXY=1`).

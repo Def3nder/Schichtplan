@@ -1,6 +1,6 @@
 // Erstinstallation: legt Standard-Dienstkürzel und einen PDL-Admin an.
 //   npm run seed                 -> fragt Benutzername/Passwort ab (oder SEED_ADMIN_USER / SEED_ADMIN_PASSWORD)
-//   npm run seed -- --demo       -> zusätzlich Demo-Mitarbeiter mit Referenzplan September 2026
+//   npm run seed:demo            -> zusätzlich Demo-Mitarbeiter mit Referenzplan September 2026
 import readline from 'node:readline/promises';
 import crypto from 'node:crypto';
 import { stdin, stdout } from 'node:process';
