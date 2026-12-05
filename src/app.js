@@ -66,6 +66,8 @@ export function createApp(config) {
     referrerPolicy: { policy: 'same-origin' },
   }));
   app.use('/static', express.static(path.join(here, 'public'), { maxAge: config.isProd ? '1h' : 0 }));
+  // Statuscheck für update.sh/Monitoring: ohne Anmeldung und vor der Session (legt keine Sitzung an)
+  app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use(express.json({ limit: '50kb' }));
 
@@ -81,7 +83,9 @@ export function createApp(config) {
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: config.isProd,
+      // Produktion: Secure-Cookie, sobald die Verbindung HTTPS ist (hinter dem Reverse Proxy über
+      // TRUST_PROXY erkannt); ein direkter Test über HTTP bleibt möglich.
+      secure: config.isProd ? 'auto' : false,
       maxAge: config.sessionMaxAgeHours * 60 * 60 * 1000,
     },
   }));

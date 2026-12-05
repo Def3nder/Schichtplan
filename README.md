@@ -21,6 +21,30 @@ npm run dev                 # http://localhost:3000
 - `npm start` für den Betrieb (`NODE_ENV=production` → Secure-Cookie, HTTPS vorausgesetzt;
   hinter einem Reverse-Proxy `TRUST_PROXY=1`).
 
+## Deployment (Debian-LXC mit systemd)
+
+```bash
+sudo install -d -o ralf -g ralf /opt/schichtplan-app
+git clone https://github.com/Def3nder/Schichtplan.git /opt/schichtplan-app
+cd /opt/schichtplan-app && ./install.sh        # einmalig; fragt Proxy-IP und ersten Admin
+./update.sh                                     # spätere Updates
+```
+
+| | |
+|---|---|
+| App | `/opt/schichtplan-app` (Dienst `schichtplan-app`, Port 3006) |
+| Daten | `/var/lib/schichtplan` (users.json, shiftCodes.json, plans/, audit/, sessions/) |
+| Konfiguration | `/etc/schichtplan/app.env` (NODE_ENV, PORT, DATA_DIR, SESSION_SECRET, TRUST_PROXY) |
+| Sicherungen | `/var/backups/schichtplan` (vor jedem Update, die letzten 10) |
+
+- `install.sh` legt Verzeichnisse, Konfiguration und systemd-Dienst an, gibt den Port per UFW nur für den
+  Reverse Proxy frei, ruft `update.sh` auf und legt den ersten PDL-Admin an. Mehrfach aufrufbar.
+- Vorhandene Daten vom PC übernehmen: den `data`-Ordner auf den Server kopieren und
+  `IMPORT_DATA=/pfad/zum/data ./install.sh` (nur solange auf dem Server noch keine Nutzer existieren).
+- `update.sh` holt `main`, sichert die Daten, installiert mit `npm ci`, testet, startet den Dienst neu und
+  prüft `/api/health`. Bei einem Fehler nennt es den Befehl zum Zurückgehen.
+- Statuscheck ohne Anmeldung: `curl -s http://127.0.0.1:3006/api/health` → `{"status":"ok"}`.
+
 ## Rollen
 
 | | Mitarbeiter | PDL (Admin) |

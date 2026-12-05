@@ -491,3 +491,12 @@ describe('Passwort ändern', () => {
     assert.match(page.text, /<a class="btn" href="\/">Abbrechen<\/a>/);
   });
 });
+
+describe('Statuscheck', () => {
+  test('/api/health antwortet ohne Anmeldung und ohne Sitzungs-Cookie', async () => {
+    const res = await request(app).get('/api/health');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { status: 'ok' });
+    assert.equal(res.headers['set-cookie'], undefined);
+  });
+});
