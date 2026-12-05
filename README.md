@@ -9,14 +9,16 @@ Voraussetzung: Node.js ≥ 22.9
 
 ```powershell
 npm install
-copy .env.example .env      # SESSION_SECRET eintragen
+copy .env.example .env      # optional: Port, Datenverzeichnis usw.
 npm run seed                # Dienstkürzel + PDL-Admin anlegen (fragt Benutzername/Passwort ab)
 npm run dev                 # http://localhost:3000
 ```
 
 - `npm run seed:demo` legt zusätzlich den Mitarbeiter `demo` mit dem Referenzplan September 2026 an.
 - `npm test` startet alle Tests (Feiertage, Saldo-Berechnung, API/Berechtigungen).
-- `npm start` für den Betrieb (`NODE_ENV=production` → Secure-Cookie, `SESSION_SECRET` Pflicht, HTTPS vorausgesetzt;
+- Anmeldungen überleben einen Neustart: Sitzungen liegen in `data/sessions`, der Schlüssel in `data/.session-secret`
+  (oder per `SESSION_SECRET`). Sitzungen laufen nach 12 Stunden ohne Aktivität ab (`SESSION_MAX_AGE_HOURS`).
+- `npm start` für den Betrieb (`NODE_ENV=production` → Secure-Cookie, HTTPS vorausgesetzt;
   hinter einem Reverse-Proxy `TRUST_PROXY=1`).
 
 ## Rollen

@@ -11,7 +11,7 @@
   <thead>
     <tr>
       <th>Mitarbeiter</th><th class="num">Std./Woche</th><th class="num">Soll</th><th class="num">Plan</th>
-      <th class="num">Plan − Soll</th><th class="num">Mehrarbeit</th><th class="num">Ausgezahlt</th>
+      <th class="num">Plan − Soll</th><th class="num" title="Summe der Mehrarbeit in Stunden">Mehrarbeit (Std.)</th><th class="num">Ausgezahlt</th>
       <th class="num">Übertrag</th><th class="num">Saldo</th>
       <% EXTRA_LAYOUT.forEach(function (row) { %><th class="num extra-col" title="2. Arbeitsplatz"><%= row.type === 'code' ? row.short + ' (' + row.countLabel + ')' : row.short %></th><% }) %>
       <th class="no-print"></th>

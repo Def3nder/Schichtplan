@@ -11,6 +11,7 @@
   --neg: #c62828;
   --weekend: #d9d9d9;
   --holiday: #f8cbad;
+  --friday: #fff3b8;
   --missing: #7f7f7f;
   --ok: #2e7d32;
   --radius: 6px;
@@ -116,9 +117,11 @@ table.grid thead th { background: #f0f2f5; font-weight: 600; }
 table.grid .weekday-row th { font-weight: 400; color: var(--muted); height: 1.4rem; }
 table.grid .day { width: 2.75rem; min-width: 2.75rem; }
 table.grid .weekend { background: var(--weekend); }
+table.grid .friday { background: var(--friday); }
 table.grid .holiday { background: var(--holiday); }
 table.grid .missing { background: var(--missing); }
 table.grid thead th.weekend { background: var(--weekend); color: var(--text); }
+table.grid thead th.friday { background: var(--friday); color: var(--text); }
 table.grid thead th.holiday { background: var(--holiday); color: var(--text); cursor: help; }
 
 .c-name { min-width: 11rem; max-width: 14rem; text-align: left !important; padding: 0 .5rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -149,8 +152,10 @@ tbody th.c-name { font-weight: 600; }
   width: 100%; height: 100%; min-height: 1.85rem; border: 0 !important; border-radius: 0 !important;
   padding: 0 .1rem !important; text-align: center; background: transparent !important; font-variant-numeric: tabular-nums;
 }
+.ot-input::placeholder { color: #c9c2a0; font-size: .7rem; }
+.ot-input:focus::placeholder { color: transparent; }
 .ot-input:focus, .shift-select:focus { outline: 2px solid #2b7bd3; outline-offset: -2px; }
-.cell-ot:not(.weekend):not(.holiday) { background: #fffdf0; }
+.cell-ot:not(.weekend):not(.holiday):not(.friday) { background: #fffdf0; }
 td.run { font-size: .68rem; letter-spacing: -.02em; color: #8a939c; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.run.neg { color: #c98585; }
 .saving { opacity: .55; }
@@ -181,6 +186,7 @@ table.grid tr.row-extra-hours th.c-name::before { content: "↳ "; color: var(--
 .chip { display: inline-block; min-width: 2rem; padding: .05rem .35rem; border-radius: 3px; text-align: center; font-weight: 700; font-size: .8rem; border: 1px solid rgba(0,0,0,.12); }
 .chip-weekend { background: var(--weekend); min-width: 1.2rem; height: 1rem; }
 .chip-holiday { background: var(--holiday); min-width: 1.2rem; height: 1rem; }
+.chip-friday { background: var(--friday); min-width: 1.2rem; height: 1rem; }
 .hint { font-size: .85rem; color: var(--muted); }
 
 /* Datentabellen */

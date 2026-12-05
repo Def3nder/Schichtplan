@@ -9,7 +9,10 @@
   };
   const hasBalance = data.carryIn !== null;
   const neg = function (v) { return v !== null && v < 0 ? ' neg' : ''; };
-  const dayClass = function (d) { return (d.isWeekend ? ' weekend' : '') + (d.holiday ? ' holiday' : ''); };
+  // Wochenende grau, Freitag hellgelb, Feiertag orange (Feiertag hat Vorrang)
+  const dayClass = function (d) {
+    return (d.isWeekend ? ' weekend' : '') + (d.weekday === 'Fr' ? ' friday' : '') + (d.holiday ? ' holiday' : '');
+  };
   /** Auswahlfeld für eine Kürzelzeile (shift | baumschulen | night) als HTML. */
   const codeCell = function (d, field, ariaLabel) {
     const current = d[field] || '';
@@ -50,7 +53,7 @@
             <th class="c-hours sticky-2" scope="col">Stunden</th>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><th class="day missing" aria-hidden="true"></th><% continue; } %>
-              <th class="day<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>" scope="col"
+              <th class="day<%= dayClass(d) %>" scope="col"
                   <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>><%= i + 1 %></th>
             <% } %>
             <th class="c-rest" scope="col">Rest</th>
@@ -61,7 +64,7 @@
             <th class="c-hours sticky-2"></th>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><th class="day missing" aria-hidden="true"></th><% continue; } %>
-              <th class="day<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>"
+              <th class="day<%= dayClass(d) %>"
                   <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>><%= d.weekday %></th>
             <% } %>
             <th class="c-rest"></th>
@@ -80,25 +83,26 @@
             <td class="c-restlabel">Plan − Soll</td>
           </tr>
           <tr class="row-ot">
-            <th class="c-name sticky-1" scope="row">Mehrarbeit (Min.)</th>
+            <th class="c-name sticky-1" scope="row" title="Mehrarbeit je Tag in Minuten eintragen">Mehrarbeit (Minuten)</th>
             <td class="c-hours sticky-2"><span class="lbl">Übertrag</span><span class="val<%= neg(data.carryIn) %>" data-f="carryIn"><%= fmtH(data.carryIn) %></span></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><td class="day missing"></td><% continue; } %>
-              <td class="day cell-ot<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>">
+              <td class="day cell-ot<%= dayClass(d) %>">
                 <input name="ot_<%= d.date %>" class="ot-input" data-field="overtimeMinutes" data-date="<%= d.date %>" inputmode="numeric"
-                       autocomplete="off" value="<%= d.overtimeMinutes || '' %>" aria-label="Mehrarbeit <%= fmtDate(d.date) %> in Minuten">
+                       autocomplete="off" value="<%= d.overtimeMinutes || '' %>" placeholder="min" title="Mehrarbeit in Minuten"
+                       aria-label="Mehrarbeit <%= fmtDate(d.date) %> in Minuten">
                 <span class="print-only print-val"><%= d.overtimeMinutes || '' %></span>
               </td>
             <% } %>
             <td class="c-rest" data-f="overtime"><%= fmtH(data.overtime) %></td>
-            <td class="c-restlabel">Mehrarbeit (Std.)</td>
+            <td class="c-restlabel" title="Summe der Mehrarbeit, umgerechnet in Stunden">Summe in Std.</td>
           </tr>
           <tr class="row-balance">
             <th class="c-name sticky-1" scope="row"><%= fmtH(data.weeklyHours) %> Std. pro Woche</th>
             <td class="c-hours sticky-2"><span class="lbl">Plan</span><span class="val" data-f="plan"><%= fmtH(data.plan) %></span></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><td class="day missing"></td><% continue; } %>
-              <td class="day run<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %><%= neg(d.runningBalance) %>"
+              <td class="day run<%= dayClass(d) %><%= neg(d.runningBalance) %>"
                   data-run="<%= d.date %>"><%= hasBalance ? fmtH(d.runningBalance) : '' %></td>
             <% } %>
             <td class="c-rest saldo<%= neg(data.balance) %>" data-f="balance"><%= fmtH(data.balance) %></td>

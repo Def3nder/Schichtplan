@@ -362,3 +362,36 @@ describe('Hilfsendpunkte', () => {
     assert.equal(res.body.length, 10);
   });
 });
+
+describe('Sitzungen über Neustart', () => {
+  test('Session-Schlüssel wird gespeichert und beim nächsten Start wiederverwendet', async () => {
+    const { resolveSessionSecret } = await import('../src/config/index.js');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dienstplan-secret-'));
+    try {
+      const first = resolveSessionSecret({}, dir);
+      const second = resolveSessionSecret({}, dir);
+      assert.equal(first, second);
+      assert.ok(first.length >= 32);
+      assert.equal(resolveSessionSecret({ SESSION_SECRET: 'aus-env' }, dir), 'aus-env');
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('Anmeldung bleibt nach Neustart der App gültig', async () => {
+    const agent = await login('anna');
+    // "Neustart": neue App-Instanz mit demselben Datenverzeichnis und Schlüssel
+    const restarted = createApp({
+      isProd: false, sessionSecret: 'test-secret', dataDir, bcryptCost: 4, sessionMaxAgeHours: 1,
+      loginRateLimit: 1000, pruneIntervalMs: 0, company: { name: 'Test GmbH', address: 'Teststr. 1', phone: '0', ik: '1' },
+    });
+    try {
+      const cookie = agent.jar.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false })
+        .map((c) => `${c.name}=${c.value}`).join('; ');
+      const res = await request(restarted).get(`/api/plan/${anna.id}/2026/09`).set('Cookie', cookie);
+      assert.equal(res.status, 200);
+    } finally {
+      restarted.locals.ctx.sessionStore?.close();
+    }
+  });
+});
