@@ -20,7 +20,12 @@
 
 * { box-sizing: border-box; }
 html { font-size: 15px; }
-body { margin: 0; font-family: var(--font); color: var(--text); background: var(--bg); line-height: 1.45; }
+/* Safari (iOS 26) blendet unter der Statusleiste in die Hintergrundfarbe der Seite über. Ist sie hellgrau,
+   wirkt die blaue Menüleiste nach oben „ausgeblendet“. Deshalb ist der äußerste Hintergrund auf Seiten
+   mit Menüleiste blau; der Inhalt (body) bleibt hellgrau und füllt mindestens den Bildschirm. */
+html:has(> body > .topbar) { background: var(--accent); }
+body { margin: 0; font-family: var(--font); color: var(--text); background: var(--bg); line-height: 1.45;
+  min-height: 100vh; min-height: 100dvh; }
 a { color: var(--accent); }
 h1 { font-size: 1.45rem; margin: 0 0 .25rem; }
 h2 { font-size: 1.15rem; margin: 0 0 .5rem; }

@@ -9,8 +9,8 @@
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <meta name="theme-color" content="#1f4e79">
-  <link rel="stylesheet" href="/static/css/app.css">
-  <link rel="stylesheet" href="/static/css/print.css" media="print">
+  <link rel="stylesheet" href="/static/css/app.css?v=<%= assetVersion %>">
+  <link rel="stylesheet" href="/static/css/print.css?v=<%= assetVersion %>" media="print">
 </head>
 <body class="<%= locals.bodyClass || '' %>">
 <% if (locals.currentUser) { %>

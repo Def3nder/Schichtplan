@@ -51,7 +51,9 @@ export function createApp(config) {
   app.set('views', path.join(here, 'views'));
   app.set('x-powered-by', false);
   if (config.trustProxy) app.set('trust proxy', config.trustProxy === 'true' ? true : Number(config.trustProxy) || config.trustProxy);
-  Object.assign(app.locals, helpers, { company: config.company });
+  // assetVersion hängt an CSS/JS-Adressen: ändert sich bei jedem Start (also nach jedem Update),
+  // damit Browser (v. a. Safari auf dem iPhone) nicht mit zwischengespeicherten alten Dateien arbeiten.
+  Object.assign(app.locals, helpers, { company: config.company, assetVersion: Date.now().toString(36) });
 
   app.use(helmet({
     contentSecurityPolicy: {

@@ -2,7 +2,7 @@
 @page { size: A4 landscape; margin: 8mm; }
 
 html { font-size: 10px; }
-body { background: #fff !important; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { background: #fff !important; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .no-print, .topbar, .toolbar, .flash, .save-status, .month-jump, .hint, .page-head, noscript { display: none !important; }
 .print-only { display: block !important; }
 .container, .container.wide { padding: 0; max-width: none; }
