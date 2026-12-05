@@ -7,9 +7,15 @@
 #   3. Optional: vorhandene Daten übernehmen (IMPORT_DATA=<Ordner>, z. B. der data-Ordner vom PC) –
 #      nur, solange die Datenablage noch keine Nutzer hat
 #   4. systemd-Dienst schichtplan-app anlegen und für den Systemstart anmelden
-#   5. Port prüfen und per UFW nur für den Reverse Proxy freigeben
-#   6. ./update.sh ausführen (Sicherung, Abhängigkeiten, Tests, Start)
-#   7. Ersten PDL-Admin anlegen, falls es noch keine Nutzer gibt (fragt Benutzername und Passwort)
+#   5. sudo-Regel /etc/sudoers.d/schichtplan-app: der Benutzer darf NUR den Dienst schichtplan-app
+#      ohne Passwort starten, stoppen und neu starten – damit läuft ./update.sh ohne Passworteingabe
+#      (auch per „ssh -t pve-node-container "cd /opt/schichtplan-app && ./update.sh"“ aus der Ferne)
+#   6. Port prüfen und per UFW nur für den Reverse Proxy freigeben
+#   7. ./update.sh ausführen (Sicherung, Abhängigkeiten, Tests, Start)
+#   8. Ersten PDL-Admin anlegen, falls es noch keine Nutzer gibt (fragt Benutzername und Passwort)
+#
+# Das Skript ist mehrfach aufrufbar: vorhandene Konfiguration, Daten und Nutzer bleiben unverändert.
+# Nach einem Update dieses Skripts:  cd /opt/schichtplan-app && git pull --ff-only && ./install.sh
 #
 # Vorher (als ralf):
 #   sudo install -d -o ralf -g ralf /opt/schichtplan-app
@@ -22,6 +28,7 @@
 #   PROXY_IP=192.168.1.14 PORT=3006 ./install.sh
 #   IMPORT_DATA=/home/ralf/schichtplan-data ./install.sh   # Daten vom PC übernehmen (users.json, plans/ …)
 #   SEED_ADMIN_USER=admin SEED_ADMIN_PASSWORD=… ./install.sh   # Admin ohne Rückfrage anlegen
+#   SUDOERS=0 ./install.sh                                      # keine sudo-Regel anlegen (update.sh fragt dann nach dem Passwort)
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -38,6 +45,8 @@ readonly CONF_DIR='/etc/schichtplan'
 readonly ENV_FILE="${CONF_DIR}/app.env"
 readonly DEFAULT_PROXY_IP='192.168.1.14'
 readonly UNIT_FILE="/etc/systemd/system/${SERVICE}.service"
+readonly SUDOERS_FILE="/etc/sudoers.d/${SERVICE}"
+readonly SUDOERS="${SUDOERS:-1}"
 readonly IMPORT_DATA="${IMPORT_DATA:-}"
 # Daten, die aus IMPORT_DATA übernommen werden (Sitzungen und .session-secret bewusst nicht:
 # auf dem Server gilt das SESSION_SECRET aus app.env, alle melden sich einmal neu an).
@@ -71,6 +80,7 @@ for command in git node npm sudo systemctl tar; do
 done
 
 [[ ${EUID} -ne 0 ]] || fail 'Bitte als normaler Benutzer (z. B. ralf) starten, nicht als root.'
+[[ "$SUDOERS" =~ ^[01]$ ]] || fail 'SUDOERS muss 0 oder 1 sein.'
 [[ -d "$APP_DIR/.git" ]] || fail "Kein Git-Repository unter $APP_DIR (siehe Kopf dieses Skripts)."
 [[ -x "$APP_DIR/update.sh" ]] || fail "$APP_DIR/update.sh fehlt oder ist nicht ausführbar (chmod +x update.sh)."
 [[ -d /run/systemd/system ]] || fail 'systemd ist auf diesem System nicht aktiv.'
@@ -222,6 +232,50 @@ fi
 sudo systemctl daemon-reload
 sudo systemctl enable "$SERVICE"
 log "Dienst $SERVICE ist für den Systemstart angemeldet."
+
+# --- sudo ohne Passwort, nur für den Dienst -------------------------------
+# update.sh muss den Dienst stoppen und starten. Diese Regel erlaubt genau das (und nichts sonst)
+# ohne Passwort, damit Updates auch aus der Ferne ohne Eingabe durchlaufen.
+if [[ "$SUDOERS" == 1 ]]; then
+  systemctl_bin=$(readlink -f "$(command -v systemctl)")
+  # Debian (usrmerge): /bin/systemctl und /usr/bin/systemctl sind dieselbe Datei; sudo meldet sie
+  # über secure_path als /usr/bin/systemctl. Beide Pfade erlauben, damit die Regel sicher greift.
+  sudoers_bins=()
+  for bin in "$systemctl_bin" /usr/bin/systemctl /bin/systemctl; do
+    if [[ ! -x "$bin" ]]; then continue; fi
+    seen=0
+    for known in "${sudoers_bins[@]}"; do
+      if [[ "$known" == "$bin" ]]; then seen=1; fi
+    done
+    if (( ! seen )); then sudoers_bins+=("$bin"); fi
+  done
+  sudoers_cmds=()
+  for bin in "${sudoers_bins[@]}"; do
+    for action in start stop restart; do
+      sudoers_cmds+=("${bin} ${action} ${SERVICE}")
+    done
+  done
+  (( ${#sudoers_cmds[@]} )) || fail 'systemctl nicht gefunden – sudo-Regel kann nicht angelegt werden.'
+  sudoers_content="# Von install.sh erzeugt: ${run_user} darf den Dienst ${SERVICE} ohne Passwort steuern (für update.sh).
+# Entfernen:  sudo rm ${SUDOERS_FILE}
+${run_user} ALL=(root) NOPASSWD: $(IFS=','; printf '%s' "${sudoers_cmds[*]}" | sed 's/,/, /g')"
+  if sudo test -f "$SUDOERS_FILE" && [[ "$(sudo cat "$SUDOERS_FILE")" == "$sudoers_content" ]]; then
+    log "sudo-Regel $SUDOERS_FILE ist bereits aktuell."
+  else
+    sudoers_tmp=$(mktemp)
+    printf '%s\n' "$sudoers_content" > "$sudoers_tmp"
+    # Erst prüfen, dann installieren: eine fehlerhafte Datei in sudoers.d würde sudo komplett sperren.
+    if ! sudo visudo -cqf "$sudoers_tmp"; then
+      rm -f -- "$sudoers_tmp"
+      fail 'Die erzeugte sudo-Regel ist ungültig und wurde NICHT installiert.'
+    fi
+    sudo install -o root -g root -m 440 "$sudoers_tmp" "$SUDOERS_FILE"
+    rm -f -- "$sudoers_tmp"
+    log "sudo-Regel angelegt: $SUDOERS_FILE ($run_user darf $SERVICE ohne Passwort starten/stoppen)."
+  fi
+else
+  log "Keine sudo-Regel (SUDOERS=0): update.sh fragt nach dem sudo-Passwort."
+fi
 
 # --- Port und Firewall ----------------------------------------------------
 if ! sudo systemctl is-active --quiet "$SERVICE" && command -v ss >/dev/null 2>&1; then

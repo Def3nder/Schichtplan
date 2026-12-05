@@ -43,6 +43,12 @@ cd /opt/schichtplan-app && ./install.sh        # einmalig; fragt Proxy-IP und er
   `IMPORT_DATA=/pfad/zum/data ./install.sh` (nur solange auf dem Server noch keine Nutzer existieren).
 - `update.sh` holt `main`, sichert die Daten, installiert mit `npm ci`, testet, startet den Dienst neu und
   prüft `/api/health`. Bei einem Fehler nennt es den Befehl zum Zurückgehen.
+- Updates ohne Passworteingabe (auch aus der Ferne): `install.sh` legt `/etc/sudoers.d/schichtplan-app` an,
+  die nur `systemctl start|stop|restart schichtplan-app` ohne Passwort erlaubt. Danach genügt
+  `ssh -t pve-node-container "cd /opt/schichtplan-app && ./update.sh"`. Abschalten: `SUDOERS=0 ./install.sh`
+  und `sudo rm /etc/sudoers.d/schichtplan-app`.
+- `install.sh` ist mehrfach aufrufbar. Nach einer Änderung an `install.sh`:
+  `cd /opt/schichtplan-app && git pull --ff-only && ./install.sh`.
 - Statuscheck ohne Anmeldung: `curl -s http://127.0.0.1:3006/api/health` → `{"status":"ok"}`.
 
 ## Rollen

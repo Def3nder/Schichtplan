@@ -106,8 +106,15 @@ if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
   fail 'Das Arbeitsverzeichnis enthält lokale Änderungen. Update wurde nicht gestartet.'
 fi
 
-# Sudo-Passwort jetzt abfragen, nicht mitten im Update.
-sudo -v
+# sudo: Hat install.sh die Regel /etc/sudoers.d/schichtplan-app angelegt, darf der Dienst ohne
+# Passwort gestoppt und gestartet werden – dann wird nichts abgefragt (Update aus der Ferne möglich).
+# Sonst das Passwort jetzt abfragen, nicht mitten im Update.
+if sudo -n -l systemctl stop "$SERVICE" >/dev/null 2>&1 && sudo -n -l systemctl start "$SERVICE" >/dev/null 2>&1; then
+  log "sudo ohne Passwort für $SERVICE (sudo-Regel aus install.sh)."
+else
+  log "Hinweis: keine sudo-Regel für $SERVICE – bitte das sudo-Passwort eingeben (einrichten: ./install.sh)."
+  sudo -v
+fi
 
 previous_commit=$(git rev-parse HEAD)
 
@@ -124,7 +131,7 @@ log "Git-Stand bestätigt: ${local_commit:0:12} (vorher ${previous_commit:0:12})
 
 # Der Dienst wird vor der Sicherung gestoppt: So sind Pläne und Historie in einem konsistenten
 # Zustand, und npm ci ersetzt node_modules nicht unter dem laufenden Server.
-if sudo systemctl is-active --quiet "$SERVICE"; then
+if systemctl is-active --quiet "$SERVICE"; then
   log "Stoppe systemd-Dienst $SERVICE ..."
   sudo systemctl stop "$SERVICE"
 fi
@@ -171,8 +178,8 @@ log "Starte systemd-Dienst $SERVICE ..."
 sudo systemctl start "$SERVICE"
 service_stopped=0
 
-if ! sudo systemctl is-active --quiet "$SERVICE"; then
-  sudo systemctl status "$SERVICE" --no-pager >&2 || true
+if ! systemctl is-active --quiet "$SERVICE"; then
+  systemctl status "$SERVICE" --no-pager >&2 || true
   fail "Dienst $SERVICE ist nach dem Start nicht aktiv."
 fi
 
@@ -191,5 +198,5 @@ if command -v curl >/dev/null 2>&1; then
   fi
 fi
 
-sudo systemctl status "$SERVICE" --no-pager --lines=5
+systemctl status "$SERVICE" --no-pager --lines=5 || true
 log_ok "Update erfolgreich abgeschlossen. $SERVICE läuft mit Commit ${local_commit:0:12}."
