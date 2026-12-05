@@ -9,7 +9,9 @@
   „Tägl. Arbeitszeit“ zählt die Wochenstunden / 5 des jeweiligen Mitarbeiters (z. B. Urlaub).
   Nur die Zeile <strong>Plan</strong> zählt für Soll und Saldo. Beim 2. Arbeitsplatz (Baumschulenstraße, Kreuzberg, Nacht)
   werden die Dienste bzw. Nächte gezählt; Stunden für Baumschulenstraße und Kreuzberg stehen in eigenen Zeilen im Plan.
-  Für ein neues Kürzel des 2. Arbeitsplatzes bleibt das Stundenfeld leer.</p>
+  „Auto-Std.“ wird beim Auswählen des Kürzels automatisch in die Stundenzeile des Standorts eingetragen, wenn sie an
+  dem Tag noch leer ist (z. B. Medikamentengabe = 2). Beim neuen Kürzel gilt das Stundenfeld für Baumschulenstraße und
+  Kreuzberg als Auto-Std.</p>
 </div>
 <form method="post" action="/admin/shift-codes">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -35,7 +37,13 @@
               </td>
               <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' || c.hours == null ? '' : (fmtInput(c.hours) || '0') %>" size="4" inputmode="decimal" placeholder="h"></td>
             <% } else { %>
-              <td colspan="2" class="muted small"><%= row.field === 'night' ? 'Nächte werden gezählt' : 'Stunden in eigener Zeile' %></td>
+              <% if (hasHourRow(row.field)) { %>
+                <td class="muted small">Auto-Std.:</td>
+                <td><input name="autoHours_<%= i %>" value="<%= c.autoHours ? fmtInput(c.autoHours) : '' %>" size="4" inputmode="decimal"
+                           placeholder="–" title="Wird beim Auswählen automatisch in die Stundenzeile eingetragen (wenn leer)"></td>
+              <% } else { %>
+                <td colspan="2" class="muted small">Nächte werden gezählt</td>
+              <% } %>
             <% } %>
             <td><input type="color" name="color_<%= i %>" value="<%= c.color.toLowerCase() %>"></td>
             <td><input type="color" name="textColor_<%= i %>" value="<%= c.textColor.toLowerCase() %>"></td>
@@ -64,7 +72,8 @@
             <option value="daily">tägl. Arbeitszeit</option>
           </select>
         </td>
-        <td><input name="hours_<%= n %>" size="4" inputmode="decimal" placeholder="h"></td>
+        <td><input name="hours_<%= n %>" size="4" inputmode="decimal" placeholder="h" title="Plan: Stunden · Baumschulenstr./Kreuzberg: Auto-Stunden">
+            <input type="hidden" name="autoHoursFromHours_<%= n %>" value="1"></td>
         <td><input type="color" name="color_<%= n %>" value="<%= c.color.toLowerCase() %>"></td>
         <td><input type="color" name="textColor_<%= n %>" value="<%= c.textColor.toLowerCase() %>"></td>
         <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>">Neu</span></td>

@@ -151,6 +151,7 @@ export default function adminRoutes(ctx) {
         timeTo: String(req.body[`timeTo_${i}`] || '').trim(),
         hoursMode: mode,
         hours: mode === 'daily' ? undefined : hours,
+        autoHours: req.body[`autoHoursFromHours_${i}`] ? hours : parseDecimal(req.body[`autoHours_${i}`]),
         category: req.body[`category_${i}`],
         color: req.body[`color_${i}`],
         textColor: req.body[`textColor_${i}`],

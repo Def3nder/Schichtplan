@@ -250,6 +250,27 @@
     }
   });
 
+  // Monats-Picker: Klick auf den Titel öffnet die Monatsauswahl, Auswahl springt direkt dorthin
+  document.querySelectorAll('.js-month-picker').forEach(function (form) {
+    var input = form.querySelector('.month-picker-input');
+    var label = form.querySelector('.month-picker-label');
+    if (!input || !label) return;
+    if (input.type !== 'month') {
+      // Browser ohne Monatsauswahl (z. B. Firefox): Feld sichtbar machen, Eingabe als JJJJ-MM
+      input.classList.add('visible');
+      input.placeholder = 'JJJJ-MM';
+    }
+    label.addEventListener('click', function (e) {
+      if (input.type === 'month' && typeof input.showPicker === 'function') {
+        e.preventDefault();
+        try { input.showPicker(); } catch (err) { input.focus(); }
+      }
+    });
+    input.addEventListener('change', function () {
+      if (/^\d{4}-\d{2}$/.test(input.value)) form.submit();
+    });
+  });
+
   // Mitarbeiterauswahl wechselt sofort
   document.querySelectorAll('.js-autosubmit select').forEach(function (s) {
     s.addEventListener('change', function () { s.form.submit(); });

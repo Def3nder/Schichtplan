@@ -9,9 +9,9 @@
   };
   const hasBalance = data.carryIn !== null;
   const neg = function (v) { return v !== null && v < 0 ? ' neg' : ''; };
-  // Wochenende grau, Freitag hellgelb, Feiertag orange (Feiertag hat Vorrang)
+  // Wochenende grau, Feiertag hellgelb (Feiertag hat Vorrang)
   const dayClass = function (d) {
-    return (d.isWeekend ? ' weekend' : '') + (d.weekday === 'Fr' ? ' friday' : '') + (d.holiday ? ' holiday' : '');
+    return (d.isWeekend ? ' weekend' : '') + (d.holiday ? ' holiday' : '');
   };
   /** Auswahlfeld für eine Kürzelzeile (shift | baumschulen | night) als HTML. */
   const codeCell = function (d, field, ariaLabel) {

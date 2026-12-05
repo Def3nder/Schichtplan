@@ -43,6 +43,9 @@ export const ROW_LABELS = {
   overtimeMinutes: 'Mehrarbeit',
 };
 
+/** Stundenzeile eines Standorts (z. B. baumschulen -> baumschulenHours), sonst null. */
+export const hourFieldForSite = (site) => HOUR_ROWS.find((r) => r.site === site)?.field || null;
+
 /** Umbenannte Kürzel (alt -> neu), werden beim Lesen gespeicherter Daten angewendet. */
 export const CODE_RENAMES = { NS: 'NST' };
 

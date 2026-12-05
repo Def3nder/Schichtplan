@@ -3,7 +3,9 @@ import { toApiResult, weeklyHoursForMonth } from '../domain/balance.js';
 import { monthKeyOfDate, parseIsoDate } from '../domain/calendar.js';
 import { badRequest, conflict } from './errors.js';
 import { startMonthOf } from './summary.service.js';
-import { MINUTE_FIELDS, NUMERIC_FIELDS, ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
+import {
+  EXTRA_FIELDS, MINUTE_FIELDS, NUMERIC_FIELDS, ROW_LABELS, SHIFT_FIELDS, categoryOf, hourFieldForSite,
+} from '../domain/shiftRows.js';
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 /** Minutenfelder als ganze Zahl, Stundenfelder auf 2 Nachkommastellen. */
@@ -33,6 +35,25 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
       if (values[f] !== undefined) out[f] = validateCode(f, values[f], cur[f] || null, codes);
     }
     return out;
+  }
+
+  /**
+   * Auto-Stunden: Wird ein Kürzel mit autoHours (z. B. Medikamentengabe = 2) neu gewählt und ist die
+   * Stundenzeile des Standorts an diesem Tag leer, wird der Wert dort eingetragen.
+   * Ein ausdrücklich mitgeschickter Stundenwert (> 0) hat Vorrang.
+   */
+  function applyAutoHours(plan, date, values, codes) {
+    const cur = plan.days[date] || {};
+    for (const f of EXTRA_FIELDS) {
+      const code = values[f];
+      if (!code || code === (cur[f] || null)) continue;
+      const auto = Number(codes.get(code)?.autoHours) || 0;
+      const hourField = hourFieldForSite(f);
+      if (!auto || !hourField) continue;
+      if (Number(values[hourField]) > 0 || Number(cur[hourField]) > 0) continue;
+      values[hourField] = auto;
+    }
+    return values;
   }
 
   function assertDateInMonth(date, month) {
@@ -121,6 +142,7 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
       const res = await commit(target, month, async (plan) => {
         checkVersion(plan, version);
         const values = { ...pickNumeric(rest), ...validateDayCodes(plan, date, rest, codes) };
+        applyAutoHours(plan, date, values, codes);
         return applyDay(plan, date, values, auditBase(actor, target, month, reason));
       });
       return { ...(await monthPayload(target, month)), changes: res.changes };
@@ -152,6 +174,7 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
         const entries = [];
         for (const [date, v] of Object.entries(days)) {
           const values = { ...pickNumeric(v), ...validateDayCodes(plan, date, v, codes) };
+          applyAutoHours(plan, date, values, codes);
           entries.push(...applyDay(plan, date, values, base));
         }
         if (paidOutHours !== undefined && round2(paidOutHours) !== round2(plan.paidOutHours)) {

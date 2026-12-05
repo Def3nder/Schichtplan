@@ -31,9 +31,11 @@ export default function planRoutes(ctx) {
   router.get('/plan/go', async (req, res) => {
     const userId = isPdl(req.user) && req.query.userId ? String(req.query.userId) : req.user.id;
     const now = currentYearMonth();
-    const year = req.query.year ? parseYear(req.query.year) : now.year;
+    // Monats-Picker liefert "ym=JJJJ-MM"
+    const ym = /^(\d{4})-(\d{2})$/.exec(String(req.query.ym || ''));
+    const year = ym ? parseYear(ym[1]) : req.query.year ? parseYear(req.query.year) : now.year;
     if (req.query.view === 'year') return res.redirect(`/plan/${encodeURIComponent(userId)}/${year}`);
-    const month = req.query.month ? parseMonth(req.query.month) : now.month;
+    const month = ym ? parseMonth(ym[2]) : req.query.month ? parseMonth(req.query.month) : now.month;
     return res.redirect(`/plan/${encodeURIComponent(userId)}/${year}/${String(month).padStart(2, '0')}`);
   });
 

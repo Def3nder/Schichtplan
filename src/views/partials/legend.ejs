@@ -8,13 +8,12 @@
         <span class="legend-item">
           <span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span>
           <%= c.label %><% if (c.timeFrom && c.timeTo) { %> (<%= c.timeFrom %>–<%= c.timeTo %>)<% } %><%
-          if (row.countsToBalance && c.hoursMode === 'daily') { %> · tägl. Arbeitszeit<% } else if (row.countsToBalance && c.hours != null) { %> · <%= fmtH(c.hours) %> h<% } %>
+          if (row.countsToBalance && c.hoursMode === 'daily') { %> · tägl. Arbeitszeit<% } else if (row.countsToBalance && c.hours != null) { %> · <%= fmtH(c.hours) %> h<% } else if (c.autoHours) { %> · +<%= fmtH(c.autoHours) %> h<% } %>
         </span>
       <% }) %>
     </div>
   <% }) %>
   <div class="legend-group">
-    <span class="legend-item"><span class="chip chip-friday"></span> Freitag</span>
     <span class="legend-item"><span class="chip chip-weekend"></span> Wochenende</span>
     <span class="legend-item"><span class="chip chip-holiday"></span> Feiertag Berlin</span>
   </div>

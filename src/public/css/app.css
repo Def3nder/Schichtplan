@@ -10,8 +10,7 @@
   --accent-soft: #e6eef6;
   --neg: #c62828;
   --weekend: #d9d9d9;
-  --holiday: #f8cbad;
-  --friday: #fff3b8;
+  --holiday: #fff3b8;
   --missing: #7f7f7f;
   --ok: #2e7d32;
   --radius: 6px;
@@ -54,6 +53,15 @@ form.inline { display: inline; margin: 0; }
 .page-head { margin-bottom: .75rem; }
 .page-head.row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .page-head h1 { display: flex; align-items: center; gap: .5rem; }
+/* Monats-Picker im Seitenkopf: Klick auf den Titel öffnet die Monatsauswahl */
+.month-picker { display: inline-flex; align-items: center; gap: .5rem; margin: 0; }
+.month-picker-label { position: relative; display: inline-flex; flex-direction: row; cursor: pointer; font-size: inherit; color: inherit; }
+.month-picker-text { border-radius: var(--radius); padding: 0 .35rem; }
+.month-picker-label:hover .month-picker-text { background: var(--accent-soft); }
+.month-picker .caret { font-size: .7em; color: var(--muted); }
+/* Eingabefeld unsichtbar über dem Titel, damit der Browser-Picker dort aufklappt */
+.month-picker-input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; border: 0; padding: 0; }
+.month-picker-input.visible { position: static; opacity: 1; width: auto; font-size: 1rem; }
 .nav-arrow { text-decoration: none; font-size: 1.6rem; line-height: 1; padding: 0 .35rem; border-radius: var(--radius); }
 .nav-arrow:hover { background: var(--accent-soft); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
@@ -117,11 +125,9 @@ table.grid thead th { background: #f0f2f5; font-weight: 600; }
 table.grid .weekday-row th { font-weight: 400; color: var(--muted); height: 1.4rem; }
 table.grid .day { width: 2.75rem; min-width: 2.75rem; }
 table.grid .weekend { background: var(--weekend); }
-table.grid .friday { background: var(--friday); }
 table.grid .holiday { background: var(--holiday); }
 table.grid .missing { background: var(--missing); }
 table.grid thead th.weekend { background: var(--weekend); color: var(--text); }
-table.grid thead th.friday { background: var(--friday); color: var(--text); }
 table.grid thead th.holiday { background: var(--holiday); color: var(--text); cursor: help; }
 
 .c-name { min-width: 11rem; max-width: 14rem; text-align: left !important; padding: 0 .5rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -155,7 +161,7 @@ tbody th.c-name { font-weight: 600; }
 .ot-input::placeholder { color: #c9c2a0; font-size: .7rem; }
 .ot-input:focus::placeholder { color: transparent; }
 .ot-input:focus, .shift-select:focus { outline: 2px solid #2b7bd3; outline-offset: -2px; }
-.cell-ot:not(.weekend):not(.holiday):not(.friday) { background: #fffdf0; }
+.cell-ot:not(.weekend):not(.holiday) { background: #fffdf0; }
 td.run { font-size: .68rem; letter-spacing: -.02em; color: #8a939c; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.run.neg { color: #c98585; }
 .saving { opacity: .55; }
@@ -186,7 +192,6 @@ table.grid tr.row-extra-hours th.c-name::before { content: "↳ "; color: var(--
 .chip { display: inline-block; min-width: 2rem; padding: .05rem .35rem; border-radius: 3px; text-align: center; font-weight: 700; font-size: .8rem; border: 1px solid rgba(0,0,0,.12); }
 .chip-weekend { background: var(--weekend); min-width: 1.2rem; height: 1rem; }
 .chip-holiday { background: var(--holiday); min-width: 1.2rem; height: 1rem; }
-.chip-friday { background: var(--friday); min-width: 1.2rem; height: 1rem; }
 .hint { font-size: .85rem; color: var(--muted); }
 
 /* Datentabellen */

@@ -12,23 +12,27 @@ export const DEFAULT_SHIFT_CODES = [
   c('S6', 'Spät', 'shift', '#DDEBF7', '#1F4E79', { hours: 6 }),
   c('U', 'Urlaub', 'shift', '#2E9E5B', '#FFFFFF', { hours: undefined, hoursMode: 'daily' }),
   c('WF', 'Wunschfrei', 'shift', '#FFFF00', '#FF0000', { hours: 0 }),
-  c('F', 'Frei', 'shift', '#F2F2F2', '#595959', { hours: 0 }),
+  c('F', 'Frei', 'shift', '#FFFF00', '#FF0000', { hours: 0 }),
   // 2. Arbeitsplatz: Baumschulenstraße
   c('FKK', 'Früh Kupferkessel', 'baumschulen', '#FBE5D6', '#843C0C'),
   c('SKK', 'Spät Kupferkessel', 'baumschulen', '#C55A11', '#FFFFFF'),
   c('FDW', 'Früh Drachenwiese', 'baumschulen', '#E2EFDA', '#375623'),
   c('SDW', 'Spät Drachenwiese', 'baumschulen', '#548235', '#FFFFFF'),
-  c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulen', '#EADCF4', '#5B2C83'),
-  c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulen', '#7030A0', '#FFFFFF'),
+  // autoHours: wird beim Auswählen automatisch in die Stundenzeile des Standorts eingetragen (wenn leer)
+  c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulen', '#EADCF4', '#5B2C83', { autoHours: 2 }),
+  c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulen', '#7030A0', '#FFFFFF', { autoHours: 2 }),
   // 2. Arbeitsplatz: Kreuzberg
-  c('FMM', 'Früh Motzener, Medikamentengabe', 'kreuzberg', '#FFF2CC', '#7F6000'),
-  c('SMM', 'Spät Motzener, Medikamentengabe', 'kreuzberg', '#BF9000', '#FFFFFF'),
+  c('FMM', 'Früh Motzener, Medikamentengabe', 'kreuzberg', '#FFF2CC', '#7F6000', { autoHours: 2 }),
+  c('SMM', 'Spät Motzener, Medikamentengabe', 'kreuzberg', '#BF9000', '#FFFFFF', { autoHours: 2 }),
   // 2. Arbeitsplatz: Nacht
   c('NM', 'Nacht Motzener Straße', 'night', '#203864', '#FFFFFF'),
   c('NDW', 'Nacht Drachenwiese', 'night', '#385723', '#FFFFFF'),
   c('NKK', 'Nacht Kupferkessel', 'night', '#843C0C', '#FFFFFF'),
   c('NST', 'Nacht Sterndamm', 'night', '#404040', '#FFD966'),
 ].map((x) => JSON.parse(JSON.stringify(x))); // undefined-Felder entfernen
+
+/** Frühere Standardfarben (werden auf die aktuellen Standardfarben angehoben, wenn unverändert). */
+const LEGACY_COLORS = { F: { color: '#F2F2F2', textColor: '#595959' } };
 
 export function createShiftCodesRepo(dataDir) {
   const file = path.join(dataDir, 'shiftCodes.json');
@@ -41,7 +45,19 @@ export function createShiftCodesRepo(dataDir) {
     const stored = raw.map((x) => (CODE_RENAMES[x.code] && !rawCodes.has(CODE_RENAMES[x.code])
       ? { ...x, code: CODE_RENAMES[x.code] } : x));
     const known = new Set(stored.map((x) => x.code));
-    const merged = [...stored, ...DEFAULT_SHIFT_CODES.filter((d) => !known.has(d.code))];
+    // Neue Eigenschaften (z. B. autoHours) aus den Standardwerten übernehmen, wenn sie gespeichert noch fehlen
+    const defaults = new Map(DEFAULT_SHIFT_CODES.map((d) => [d.code, d]));
+    const withNewKeys = stored.map((x) => {
+      const d = defaults.get(x.code);
+      let y = d && 'autoHours' in d && !('autoHours' in x) ? { ...x, autoHours: d.autoHours } : x;
+      // Geänderte Standardfarben übernehmen, solange noch die alten Standardfarben gespeichert sind
+      const old = LEGACY_COLORS[x.code];
+      if (d && old && String(y.color).toUpperCase() === old.color && String(y.textColor).toUpperCase() === old.textColor) {
+        y = { ...y, color: d.color, textColor: d.textColor };
+      }
+      return y;
+    });
+    const merged = [...withNewKeys, ...DEFAULT_SHIFT_CODES.filter((d) => !known.has(d.code))];
     return merged.map((x) => ({ active: true, ...x, category: categoryOf(x) }));
   };
 

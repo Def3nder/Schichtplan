@@ -2,7 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { badRequest, notFound } from './errors.js';
 import { compareMonthKeys } from '../domain/calendar.js';
-import { ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
+import { ROW_LABELS, SHIFT_FIELDS, categoryOf, hourFieldForSite } from '../domain/shiftRows.js';
 
 export const ROLES = { employee: 'Mitarbeiter', pdl: 'PDL (Admin)' };
 const USERNAME = /^[a-z0-9._-]{3,40}$/i;
@@ -16,6 +16,7 @@ function canonicalCode(c) {
     category: categoryOf(c),
     hoursMode: c.hoursMode === 'daily' ? 'daily' : null,
     hours: c.hoursMode === 'daily' || c.hours == null ? null : Number(c.hours),
+    autoHours: c.autoHours == null ? null : Number(c.autoHours),
     color: String(c.color).toUpperCase(), textColor: String(c.textColor).toUpperCase(), active: c.active !== false,
   });
 }
@@ -197,12 +198,18 @@ export function createUserService({ users, shiftCodes, audit, summary, bcryptCos
             timeFrom: r.timeFrom || null,
             timeTo: r.timeTo || null,
             ...(r.hoursMode === 'daily' && category === 'shift' ? { hoursMode: 'daily' } : { hours }),
+            // Auto-Stunden nur für Zeilen mit eigener Stundenzeile (Baumschulenstraße, Kreuzberg)
+            autoHours: hourFieldForSite(category) && r.autoHours != null && r.autoHours !== '' ? r.autoHours : null,
             color: r.color.toUpperCase(),
             textColor: r.textColor.toUpperCase(),
             active: r.active !== false,
           };
           if (next.hours != null && !(Number.isFinite(next.hours) && next.hours >= 0 && next.hours <= 24)) {
             throw badRequest(`Kürzel „${code}“: Stunden zwischen 0 und 24.`);
+          }
+          if (next.autoHours != null && !(Number.isFinite(next.autoHours) && next.autoHours > 0 && next.autoHours <= 24
+            && Math.abs(next.autoHours * 4 - Math.round(next.autoHours * 4)) < 1e-9)) {
+            throw badRequest(`Kürzel „${code}“: Auto-Stunden zwischen 0,25 und 24 (Schritte von 0,25) oder leer.`);
           }
           if (old && canonicalCode(old) === canonicalCode(next)) continue;
           if (idx >= 0) codes[idx] = next; else codes.push(next);
