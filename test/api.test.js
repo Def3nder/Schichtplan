@@ -261,29 +261,33 @@ describe('PDL', () => {
   });
 });
 
-describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
+describe('2. Arbeitsplatz (Baumschulenstraße/Kreuzberg früh+spät, Nacht) und Frei', () => {
+  const patchMonth = (agent, ym, date, body) => agent
+    .patch(`/api/plan/${ben.id}/${ym}/days/${date}`).set('X-CSRF-Token', agent.csrf).send(body);
+
   test('Kürzel werden separat gezählt und beeinflussen den Saldo nicht', async () => {
     const agent = await login('ben');
     const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
-    let res = await patchDay(agent, ben.id, '2026-09-21', { baumschulen: 'FKK', version: before.version });
+    let res = await patchDay(agent, ben.id, '2026-09-21', { baumschulenEarly: 'FKK', version: before.version });
     assert.equal(res.status, 200);
     res = await patchDay(agent, ben.id, '2026-09-21', { night: 'NST', version: res.body.version, reason: 'Vertretung' });
     assert.equal(res.status, 200);
-    res = await patchDay(agent, ben.id, '2026-09-22', { baumschulen: 'SDWM', version: res.body.version });
+    res = await patchDay(agent, ben.id, '2026-09-21', { baumschulenLate: 'SKK', version: res.body.version });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.extras.baumschulen, { count: 2 });
+    assert.deepEqual(res.body.extras.baumschulenEarly, { count: 1 });
+    assert.deepEqual(res.body.extras.baumschulenLate, { count: 1 });
     assert.deepEqual(res.body.extras.night, { count: 1 });
     assert.equal(res.body.plan, before.plan);
     assert.equal(res.body.balance, before.balance);
     const day = res.body.days.find((d) => d.date === '2026-09-21');
-    assert.equal(day.baumschulen, 'FKK');
-    assert.equal(day.night, 'NST');
+    assert.deepEqual([day.baumschulenEarly, day.baumschulenLate, day.night], ['FKK', 'SKK', 'NST']);
 
     const audit = await ctx.repos.audit.query({ targetUserId: ben.id, field: 'night' });
     assert.equal(audit[0].new, 'NST');
     assert.equal(audit[0].reason, 'Vertretung');
-    const hist = await agent.get(`/history/${ben.id}?field=baumschulen`);
-    assert.match(hist.text, /FKK/);
+    const hist = await agent.get(`/history/${ben.id}?field=baumschulenLate`);
+    assert.match(hist.text, /SKK/);
+    assert.match(hist.text, /Baumschulenstr\. spät/);
   });
 
   test('Stundenzeilen und Kreuzberg: separat summiert, ohne Einfluss auf den Saldo', async () => {
@@ -291,18 +295,16 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     let res = await patchDay(agent, ben.id, '2026-09-07', { baumschulenHours: '6,5', version: before.version });
     assert.equal(res.status, 200);
-    res = await patchDay(agent, ben.id, '2026-09-08', { kreuzberg: 'FMM', kreuzbergHours: '4,25', version: res.body.version });
+    res = await patchDay(agent, ben.id, '2026-09-08', { kreuzbergEarly: 'FMM', kreuzbergHours: '4,25', version: res.body.version });
     assert.equal(res.status, 200);
-    res = await patchDay(agent, ben.id, '2026-09-09', { kreuzberg: 'SMM', baumschulenHours: 2, version: res.body.version });
+    res = await patchDay(agent, ben.id, '2026-09-09', { kreuzbergLate: 'SMM', baumschulenHours: 2, version: res.body.version });
     assert.equal(res.status, 200);
-    // relativ zum Ausgangsstand (vorherige Tests können schon Stunden eingetragen haben)
-    const b0 = before.extras.baumschulenHours.hours;
-    const k0 = before.extras.kreuzbergHours.hours;
-    const kc0 = before.extras.kreuzberg.count;
-    assert.equal(res.body.extras.baumschulenHours.hours, b0 + 8.5); // 6,5 + 2 eingetragen
-    // FMM mit ausdrücklich 4,25 h; SMM (Medikamentengabe) trägt automatisch 2 h ein
-    assert.equal(res.body.extras.kreuzbergHours.hours, k0 + 6.25);
-    assert.equal(res.body.extras.kreuzberg.count, kc0 + 2);
+    const e0 = before.extras;
+    assert.equal(res.body.extras.baumschulenHours.hours, e0.baumschulenHours.hours + 8.5); // 6,5 + 2 eingetragen
+    // FMM mit ausdrücklich 4,25 h; SMM (Medikamentengabe) zählt automatisch 2 h dazu
+    assert.equal(res.body.extras.kreuzbergHours.hours, e0.kreuzbergHours.hours + 6.25);
+    assert.equal(res.body.extras.kreuzbergEarly.count, e0.kreuzbergEarly.count + 1);
+    assert.equal(res.body.extras.kreuzbergLate.count, e0.kreuzbergLate.count + 1);
     assert.equal(res.body.plan, before.plan);
     assert.equal(res.body.balance, before.balance);
     const audit = await ctx.repos.audit.query({ targetUserId: ben.id, field: 'kreuzbergHours' });
@@ -311,40 +313,49 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     assert.deepEqual([byDate['2026-09-09'].old, byDate['2026-09-09'].new], [0, 2]); // automatisch (SMM)
   });
 
-  test('Medikamentengabe trägt automatisch 2 Stunden in die Stundenzeile des Standorts ein', async () => {
+  test('Medikamentengabe früh + spät: Auto-Stunden werden addiert und beim Entfernen abgezogen', async () => {
     const agent = await login('ben');
-    const { version } = (await agent.get(`/api/plan/${ben.id}/2026/10`)).body;
-    let res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-05`).set('X-CSRF-Token', agent.csrf).send({ baumschulen: 'FDWM', version });
+    let { version } = (await agent.get(`/api/plan/${ben.id}/2026/10`)).body;
+    const hours = (res, date, f = 'baumschulenHours') => res.body.days.find((d) => d.date === date)[f];
+    let res = await patchMonth(agent, '2026/10', '2026-10-05', { baumschulenEarly: 'FDWM', version });
     assert.equal(res.status, 200);
-    assert.equal(res.body.days.find((d) => d.date === '2026-10-05').baumschulenHours, 2);
-    res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-05`).set('X-CSRF-Token', agent.csrf).send({ baumschulen: 'SDWM', version: res.body.version });
-    let day = res.body.days.find((d) => d.date === '2026-10-05');
-    assert.equal(day.baumschulenHours, 2); // beim ersten Auswählen eingetragen, beim Wechsel nicht verändert
-    // Kreuzberg: SMM -> Kreuzberg-Stunden
-    res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-06`).set('X-CSRF-Token', agent.csrf).send({ kreuzberg: 'SMM', version: res.body.version });
-    day = res.body.days.find((d) => d.date === '2026-10-06');
-    assert.equal(day.kreuzbergHours, 2);
-    assert.equal(day.baumschulenHours, 0);
-    // vorhandene Stunden werden nicht überschrieben
-    res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-07`).set('X-CSRF-Token', agent.csrf).send({ kreuzbergHours: 5, version: res.body.version });
-    res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-07`).set('X-CSRF-Token', agent.csrf).send({ kreuzberg: 'FMM', version: res.body.version });
-    assert.equal(res.body.days.find((d) => d.date === '2026-10-07').kreuzbergHours, 5);
+    assert.equal(hours(res, '2026-10-05'), 2);
+    res = await patchMonth(agent, '2026/10', '2026-10-05', { baumschulenLate: 'SDWM', version: res.body.version });
+    assert.equal(hours(res, '2026-10-05'), 4); // früh + spät
+    res = await patchMonth(agent, '2026/10', '2026-10-05', { baumschulenEarly: null, version: res.body.version });
+    assert.equal(hours(res, '2026-10-05'), 2); // Früh-Medikamentengabe entfernt
+    res = await patchMonth(agent, '2026/10', '2026-10-05', { baumschulenLate: 'SDW', version: res.body.version });
+    assert.equal(hours(res, '2026-10-05'), 0); // durch Kürzel ohne Medikamentengabe ersetzt
+
+    // Kreuzberg: SMM -> Kreuzberg-Stunden, Baumschulen bleibt unberührt
+    res = await patchMonth(agent, '2026/10', '2026-10-06', { kreuzbergLate: 'SMM', version: res.body.version });
+    assert.equal(hours(res, '2026-10-06', 'kreuzbergHours'), 2);
+    assert.equal(hours(res, '2026-10-06'), 0);
+    // vorhandene Stunden: Auto-Stunden werden dazugezählt
+    res = await patchMonth(agent, '2026/10', '2026-10-07', { kreuzbergHours: 5, version: res.body.version });
+    res = await patchMonth(agent, '2026/10', '2026-10-07', { kreuzbergEarly: 'FMM', version: res.body.version });
+    assert.equal(hours(res, '2026-10-07', 'kreuzbergHours'), 7);
+    // ausdrücklich mitgeschickte Stunden haben Vorrang
+    res = await patchMonth(agent, '2026/10', '2026-10-09', { kreuzbergEarly: 'FMM', kreuzbergHours: '1,5', version: res.body.version });
+    assert.equal(hours(res, '2026-10-09', 'kreuzbergHours'), 1.5);
     // Kürzel ohne Medikamentengabe: keine Auto-Stunden
-    res = await agent.patch(`/api/plan/${ben.id}/2026/10/days/2026-10-08`).set('X-CSRF-Token', agent.csrf).send({ baumschulen: 'FKK', version: res.body.version });
-    assert.equal(res.body.days.find((d) => d.date === '2026-10-08').baumschulenHours, 0);
-    assert.deepEqual(res.body.extras.kreuzbergHours, { hours: 7 });
+    res = await patchMonth(agent, '2026/10', '2026-10-08', { baumschulenEarly: 'FKK', version: res.body.version });
+    assert.equal(hours(res, '2026-10-08'), 0);
+    assert.deepEqual(res.body.extras.kreuzbergHours, { hours: 10.5 });
+    version = res.body.version;
     const audit = await ctx.repos.audit.query({ targetUserId: ben.id, month: '2026-10', field: 'baumschulenHours' });
-    assert.equal(audit.length, 1);
-    assert.equal(audit[0].new, 2);
+    assert.deepEqual(audit.map((e) => e.new).reverse(), [2, 4, 2, 0]);
   });
 
   test('Kürzel nur in der eigenen Zeile erlaubt (400)', async () => {
     const agent = await login('ben');
     const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
-    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulen: 'F6', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulenEarly: 'F6', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulenEarly: 'SKK', version })).status, 400); // Spät in Früh-Zeile
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulenLate: 'FDWM', version })).status, 400);
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { night: 'FKK', version })).status, 400);
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { shift: 'NM', version })).status, 400);
-    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { kreuzberg: 'FKK', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { kreuzbergEarly: 'FKK', version })).status, 400);
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { night: 'NS', version })).status, 400); // umbenannt in NST
   });
 
@@ -357,35 +368,46 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     assert.equal(res.body.plan, before.plan);
   });
 
-  test('Formular-Fallback speichert auch Baumschulenstraße und Nacht', async () => {
+  test('Formular-Fallback speichert früh/spät, Stunden und Nacht; Auto-Stunden greifen auch dort', async () => {
     const agent = await login('ben');
     const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     const res = await agent.post(`/plan/${ben.id}/2026/09`).type('form')
       .send({
-        _csrf: agent.csrf, version, 'baumschulen_2026-09-25': 'FDW', 'night_2026-09-25': 'NKK',
-        'kreuzberg_2026-09-25': 'SMM', 'kreuzbergHours_2026-09-25': '3,5', 'ot_2026-09-25': '45',
+        _csrf: agent.csrf, version,
+        'baumschulenEarly_2026-09-25': 'FDW', 'baumschulenLate_2026-09-25': 'SDWM', 'baumschulenHours_2026-09-25': '',
+        'night_2026-09-25': 'NKK', 'kreuzbergLate_2026-09-25': 'SMM', 'kreuzbergHours_2026-09-25': '3,5',
+        'ot_2026-09-25': '45',
       });
     assert.equal(res.status, 302);
     const after = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     const day = after.days.find((d) => d.date === '2026-09-25');
-    assert.deepEqual([day.baumschulen, day.night, day.kreuzberg, day.kreuzbergHours, day.overtimeMinutes], ['FDW', 'NKK', 'SMM', 3.5, 45]);
+    assert.deepEqual(
+      [day.baumschulenEarly, day.baumschulenLate, day.baumschulenHours, day.night, day.kreuzbergLate, day.kreuzbergHours, day.overtimeMinutes],
+      ['FDW', 'SDWM', 2, 'NKK', 'SMM', 3.5, 45], // Baumschulen: Auto 2 h (Feld unverändert leer); Kreuzberg: ausdrücklich 3,5
+    );
     const page = await agent.get(`/plan/${ben.id}/2026/09`);
-    assert.match(page.text, /Baumschulenstraße/);
-    assert.match(page.text, /name="night_2026-09-25"/);
+    assert.match(page.text, /Baumschulenstr\. früh/);
+    assert.match(page.text, /Kreuzberg spät/);
+    assert.match(page.text, /name="baumschulenLate_2026-09-25"/);
   });
 });
 
 describe('Datenmigration', () => {
-  test('alte Mehrarbeit in Stunden -> Minuten, Kürzel NS -> NST', async () => {
+  test('alte Mehrarbeit in Stunden -> Minuten, Kürzel NS -> NST, Standortzeilen -> früh/spät', async () => {
     const file = path.join(dataDir, 'plans', anna.id, '2025-01.json');
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, JSON.stringify({
       userId: anna.id, month: '2025-01', version: 3, paidOutHours: 0,
-      days: { '2025-01-02': { shift: 'F6', night: 'NS', overtime: 1.5 }, '2025-01-03': { shift: 'F6', overtime: 0 } },
+      days: {
+        '2025-01-02': { shift: 'F6', night: 'NS', overtime: 1.5, baumschulen: 'SDWM', baumschulenHours: 2 },
+        '2025-01-03': { shift: 'F6', overtime: 0, baumschulen: 'FKK', kreuzberg: 'SMM' },
+      },
     }));
     const plan = await ctx.repos.plans.get(anna.id, '2025-01');
-    assert.deepEqual(plan.days['2025-01-02'], { shift: 'F6', night: 'NST', overtimeMinutes: 90 });
-    assert.deepEqual(plan.days['2025-01-03'], { shift: 'F6' });
+    assert.deepEqual(plan.days['2025-01-02'], {
+      shift: 'F6', night: 'NST', overtimeMinutes: 90, baumschulenLate: 'SDWM', baumschulenHours: 2,
+    });
+    assert.deepEqual(plan.days['2025-01-03'], { shift: 'F6', baumschulenEarly: 'FKK', kreuzbergLate: 'SMM' });
   });
 });
 

@@ -14,16 +14,16 @@ export const DEFAULT_SHIFT_CODES = [
   c('WF', 'Wunschfrei', 'shift', '#FFFF00', '#FF0000', { hours: 0 }),
   c('F', 'Frei', 'shift', '#FFFF00', '#FF0000', { hours: 0 }),
   // 2. Arbeitsplatz: Baumschulenstraße
-  c('FKK', 'Früh Kupferkessel', 'baumschulen', '#FBE5D6', '#843C0C'),
-  c('SKK', 'Spät Kupferkessel', 'baumschulen', '#C55A11', '#FFFFFF'),
-  c('FDW', 'Früh Drachenwiese', 'baumschulen', '#E2EFDA', '#375623'),
-  c('SDW', 'Spät Drachenwiese', 'baumschulen', '#548235', '#FFFFFF'),
+  c('FKK', 'Früh Kupferkessel', 'baumschulenEarly', '#FBE5D6', '#843C0C'),
+  c('SKK', 'Spät Kupferkessel', 'baumschulenLate', '#C55A11', '#FFFFFF'),
+  c('FDW', 'Früh Drachenwiese', 'baumschulenEarly', '#E2EFDA', '#375623'),
+  c('SDW', 'Spät Drachenwiese', 'baumschulenLate', '#548235', '#FFFFFF'),
   // autoHours: wird beim Auswählen automatisch in die Stundenzeile des Standorts eingetragen (wenn leer)
-  c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulen', '#EADCF4', '#5B2C83', { autoHours: 2 }),
-  c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulen', '#7030A0', '#FFFFFF', { autoHours: 2 }),
+  c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulenEarly', '#EADCF4', '#5B2C83', { autoHours: 2 }),
+  c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulenLate', '#7030A0', '#FFFFFF', { autoHours: 2 }),
   // 2. Arbeitsplatz: Kreuzberg
-  c('FMM', 'Früh Motzener, Medikamentengabe', 'kreuzberg', '#FFF2CC', '#7F6000', { autoHours: 2 }),
-  c('SMM', 'Spät Motzener, Medikamentengabe', 'kreuzberg', '#BF9000', '#FFFFFF', { autoHours: 2 }),
+  c('FMM', 'Früh Motzener, Medikamentengabe', 'kreuzbergEarly', '#FFF2CC', '#7F6000', { autoHours: 2 }),
+  c('SMM', 'Spät Motzener, Medikamentengabe', 'kreuzbergLate', '#BF9000', '#FFFFFF', { autoHours: 2 }),
   // 2. Arbeitsplatz: Nacht
   c('NM', 'Nacht Motzener Straße', 'night', '#203864', '#FFFFFF'),
   c('NDW', 'Nacht Drachenwiese', 'night', '#385723', '#FFFFFF'),

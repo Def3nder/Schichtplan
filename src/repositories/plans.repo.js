@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readJson, writeJsonAtomic, withLock } from './fileStore.js';
-import { CODE_RENAMES, SHIFT_FIELDS } from '../domain/shiftRows.js';
+import { CODE_RENAMES, LEGACY_SITE_FIELDS, SHIFT_FIELDS, splitLegacySite } from '../domain/shiftRows.js';
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 const MONTH = /^\d{4}-\d{2}$/;
@@ -17,10 +17,18 @@ export function createPlansRepo(dataDir) {
 
   /**
    * Ältere Daten angleichen: Mehrarbeit "overtime" in Stunden -> "overtimeMinutes" (ganze Minuten),
-   * umbenannte Kürzel (z. B. NS -> NST).
+   * umbenannte Kürzel (z. B. NS -> NST), Standortzeilen in früh/spät geteilt.
    */
   function migrateDays(days = {}) {
     for (const day of Object.values(days)) {
+      // Frühere Zeilen baumschulen/kreuzberg -> früh/spät (nach Kürzel), sofern das Ziel noch frei ist
+      for (const site of Object.keys(LEGACY_SITE_FIELDS)) {
+        if (day && site in day) {
+          const target = splitLegacySite(site, day[site]);
+          if (day[site] && !day[target]) day[target] = day[site];
+          delete day[site];
+        }
+      }
       for (const f of SHIFT_FIELDS) {
         if (day && CODE_RENAMES[day[f]]) day[f] = CODE_RENAMES[day[f]];
       }

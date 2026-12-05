@@ -6,9 +6,10 @@ import {
 
 const SHIFT_CODES = new Map([
   ['F', { code: 'F', hours: 0 }],
-  ['FKK', { code: 'FKK', category: 'baumschulen', hours: 6.5 }],
+  ['FKK', { code: 'FKK', category: 'baumschulenEarly', hours: 6.5 }],
+  ['SDWM', { code: 'SDWM', category: 'baumschulenLate', hours: null }],
   ['NST', { code: 'NST', category: 'night', hours: null }],
-  ['FMM', { code: 'FMM', category: 'kreuzberg', hours: null }],
+  ['FMM', { code: 'FMM', category: 'kreuzbergEarly', hours: null }],
   ['F6', { code: 'F6', hours: 6 }],
   ['S6', { code: 'S6', hours: 6 }],
   ['U', { code: 'U', hoursMode: 'daily' }],
@@ -157,18 +158,23 @@ test('Viertelstunden ohne Float-Fehler', () => {
 test('2. Arbeitsplatz wird separat gezählt und ändert Plan/Saldo nicht', () => {
   const base = computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days: septDays(), carryInMinutes: 0 });
   const days = septDays();
-  days['2026-09-05'] = { baumschulen: 'FKK', baumschulenHours: 6.5, night: 'NST', kreuzberg: 'FMM', kreuzbergHours: 4.25 };
-  days['2026-09-06'] = { shift: 'F', baumschulen: 'FKK' };
+  days['2026-09-05'] = {
+    baumschulenEarly: 'FKK', baumschulenLate: 'SDWM', baumschulenHours: 6.5, night: 'NST', kreuzbergEarly: 'FMM', kreuzbergHours: 4.25,
+  };
+  days['2026-09-06'] = { shift: 'F', baumschulenEarly: 'FKK' };
   const r = toApiResult(computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days, carryInMinutes: 0 }));
   assert.equal(r.plan, 126);
   assert.equal(r.balance, toApiResult(base).balance);
-  assert.deepEqual(r.extras.baumschulen, { count: 2 });
+  assert.deepEqual(r.extras.baumschulenEarly, { count: 2 });
+  assert.deepEqual(r.extras.baumschulenLate, { count: 1 });
   assert.deepEqual(r.extras.baumschulenHours, { hours: 6.5 });
-  assert.deepEqual(r.extras.kreuzberg, { count: 1 });
+  assert.deepEqual(r.extras.kreuzbergEarly, { count: 1 });
+  assert.deepEqual(r.extras.kreuzbergLate, { count: 0 });
   assert.deepEqual(r.extras.kreuzbergHours, { hours: 4.25 });
   assert.deepEqual(r.extras.night, { count: 1 }); // Nächte werden gezählt
   assert.equal(r.days[4].baumschulenHours, 6.5);
-  assert.equal(r.days[4].baumschulen, 'FKK');
+  assert.equal(r.days[4].baumschulenEarly, 'FKK');
+  assert.equal(r.days[4].baumschulenLate, 'SDWM');
   assert.equal(r.days[5].shift, 'F');
   assert.equal(r.days[5].shiftHours, 0);
 });
@@ -187,4 +193,15 @@ test('Mehrarbeit in Minuten (ältere Daten in Stunden werden weiter verstanden)'
     month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, carryInMinutes: 0,
     days: { '2026-09-01': { overtimeMinutes: 45 }, '2026-09-02': { overtimeMinutes: 20 }, '2026-09-03': { overtime: 1.5 } },
   }).balanceMinutes, -132 * 60 + 155);
+});
+
+test('Ältere Kürzel-Kategorien Baumschulenstraße/Kreuzberg werden früh/spät zugeordnet', async () => {
+  const { categoryOf, hourFieldForSite } = await import('../src/domain/shiftRows.js');
+  assert.equal(categoryOf({ code: 'SKK', category: 'baumschulen' }), 'baumschulenLate');
+  assert.equal(categoryOf({ code: 'FDWM', category: 'baumschulen' }), 'baumschulenEarly');
+  assert.equal(categoryOf({ code: 'SMM', category: 'kreuzberg' }), 'kreuzbergLate');
+  assert.equal(categoryOf({ code: 'F6' }), 'shift');
+  assert.equal(hourFieldForSite('baumschulenLate'), 'baumschulenHours');
+  assert.equal(hourFieldForSite('kreuzbergEarly'), 'kreuzbergHours');
+  assert.equal(hourFieldForSite('night'), null);
 });

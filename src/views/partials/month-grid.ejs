@@ -108,8 +108,11 @@
             <td class="c-rest saldo<%= neg(data.balance) %>" data-f="balance"><%= fmtH(data.balance) %></td>
             <td class="c-restlabel">Saldo → Folgemonat</td>
           </tr>
-          <% EXTRA_LAYOUT.forEach(function (row, ri) { const ex = data.extras[row.field] || {}; %>
-          <tr class="row-extra row-extra-<%= row.type %><%= ri === 0 ? ' extra-first' : '' %><%= row.type === 'code' && ri > 0 ? ' site-start' : '' %>" data-row="<%= row.field %>">
+          <% EXTRA_LAYOUT.forEach(function (row, ri) {
+               const ex = data.extras[row.field] || {};
+               const prev = EXTRA_LAYOUT[ri - 1];
+               const siteStart = ri > 0 && row.type === 'code' && (!prev || prev.site !== row.site); %>
+          <tr class="row-extra row-extra-<%= row.type %><%= ri === 0 ? ' extra-first' : '' %><%= siteStart ? ' site-start' : '' %>" data-row="<%= row.field %>">
             <th class="c-name sticky-1" scope="row"><%= row.label %></th>
             <td class="c-hours sticky-2"></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>

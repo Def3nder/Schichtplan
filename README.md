@@ -39,15 +39,20 @@ Jede Änderung wird mit Zeitpunkt, Person, alt → neu und optionalem Grund in `
 |---|---|---|
 | Plan | F6 Früh, S6 Spät, U Urlaub, WF Wunschfrei, F Frei | ja |
 | Mehrarbeit | ganze Minuten je Tag (z. B. 30) – Summe in Stunden | ja |
-| Baumschulenstraße | FKK, SKK, FDW, SDW, FDWM, SDWM | nein – Anzahl Dienste |
+| Baumschulenstr. früh | FKK, FDW, FDWM | nein – Anzahl Dienste |
+| Baumschulenstr. spät | SKK, SDW, SDWM | nein – Anzahl Dienste |
 | ↳ Stunden | Stunden je Tag (z. B. 6,5) | nein – eigene Summe |
-| Kreuzberg | FMM, SMM | nein – Anzahl Dienste |
+| Kreuzberg früh | FMM | nein – Anzahl Dienste |
+| Kreuzberg spät | SMM | nein – Anzahl Dienste |
 | ↳ Stunden | Stunden je Tag | nein – eigene Summe |
 | Nacht | NM, NDW, NKK, NST | nein – Anzahl Nächte |
 
 Baumschulenstraße, Kreuzberg und Nacht sind der 2. Arbeitsplatz und werden separat zusammengezählt.
-Kürzel mit Medikamentengabe (FDWM, SDWM, FMM, SMM) tragen beim Auswählen automatisch 2 Stunden in die Stundenzeile
-des Standorts ein, wenn sie an dem Tag noch leer ist („Auto-Std.“, unter „Dienstkürzel“ änderbar).
+Je Standort gibt es eine Früh- und eine Spät-Zeile, damit an einem Tag beides möglich ist.
+Kürzel mit Medikamentengabe (FDWM, SDWM, FMM, SMM) zählen beim Auswählen automatisch 2 Stunden zur Stundenzeile
+des Standorts dazu (früh + spät = 4 h) und ziehen sie beim Entfernen wieder ab („Auto-Std.“, unter „Dienstkürzel“
+änderbar). Ältere Einträge in den früheren Zeilen „Baumschulenstraße“/„Kreuzberg“ werden nach Kürzel (S… = spät)
+zugeordnet.
 Ein Klick auf „Dienstplan <Monat>“ oben links öffnet eine Monatsauswahl (Jahr mit ‹ › wechseln, Monat anklicken).
 Kürzel, Uhrzeiten und Farben pflegt die PDL unter „Dienstkürzel“. Neue Standardkürzel werden bei bestehenden
 Daten automatisch ergänzt; ältere Daten (Mehrarbeit in Stunden, Kürzel NS) werden beim Lesen umgerechnet.

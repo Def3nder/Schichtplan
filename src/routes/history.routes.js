@@ -6,9 +6,13 @@ import { isValidMonthKey } from '../domain/calendar.js';
 
 export const FIELD_LABELS = {
   shift: 'Dienst',
-  baumschulen: 'Baumschulenstraße',
+  baumschulenEarly: 'Baumschulenstr. früh',
+  baumschulenLate: 'Baumschulenstr. spät',
+  baumschulen: 'Baumschulenstraße (alt)',
   baumschulenHours: 'Std. Baumschulenstraße',
-  kreuzberg: 'Kreuzberg',
+  kreuzbergEarly: 'Kreuzberg früh',
+  kreuzbergLate: 'Kreuzberg spät',
+  kreuzberg: 'Kreuzberg (alt)',
   kreuzbergHours: 'Std. Kreuzberg',
   night: 'Nacht',
   overtimeMinutes: 'Mehrarbeit',

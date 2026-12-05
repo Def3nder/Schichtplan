@@ -4,7 +4,7 @@ import { monthKeyOfDate, parseIsoDate } from '../domain/calendar.js';
 import { badRequest, conflict } from './errors.js';
 import { startMonthOf } from './summary.service.js';
 import {
-  EXTRA_FIELDS, MINUTE_FIELDS, NUMERIC_FIELDS, ROW_LABELS, SHIFT_FIELDS, categoryOf, hourFieldForSite,
+  EXTRA_FIELDS, HOUR_FIELDS, MINUTE_FIELDS, NUMERIC_FIELDS, ROW_LABELS, SHIFT_FIELDS, categoryOf, hourFieldForSite,
 } from '../domain/shiftRows.js';
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -38,20 +38,35 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
   }
 
   /**
-   * Auto-Stunden: Wird ein Kürzel mit autoHours (z. B. Medikamentengabe = 2) neu gewählt und ist die
-   * Stundenzeile des Standorts an diesem Tag leer, wird der Wert dort eingetragen.
-   * Ein ausdrücklich mitgeschickter Stundenwert (> 0) hat Vorrang.
+   * Auto-Stunden: Kürzel mit autoHours (z. B. Medikamentengabe = 2) verändern die Stundenzeile ihres
+   * Standorts: beim Auswählen wird der Wert dazugezählt, beim Entfernen/Ersetzen wieder abgezogen
+   * (FDWM früh + SDWM spät = 4 h). Ein ausdrücklich mitgeschickter Stundenwert hat Vorrang.
    */
   function applyAutoHours(plan, date, values, codes) {
     const cur = plan.days[date] || {};
+    const auto = (code) => (code ? Number(codes.get(code)?.autoHours) || 0 : 0);
+    const deltas = {};
     for (const f of EXTRA_FIELDS) {
-      const code = values[f];
-      if (!code || code === (cur[f] || null)) continue;
-      const auto = Number(codes.get(code)?.autoHours) || 0;
+      if (values[f] === undefined) continue;
+      const oldCode = cur[f] || null;
+      const newCode = values[f] || null;
       const hourField = hourFieldForSite(f);
-      if (!auto || !hourField) continue;
-      if (Number(values[hourField]) > 0 || Number(cur[hourField]) > 0) continue;
-      values[hourField] = auto;
+      if (oldCode === newCode || !hourField) continue;
+      const delta = auto(newCode) - auto(oldCode);
+      if (delta) deltas[hourField] = (deltas[hourField] || 0) + delta;
+    }
+    for (const [hourField, delta] of Object.entries(deltas)) {
+      if (values[hourField] !== undefined) continue;
+      values[hourField] = Math.max(0, round2((Number(cur[hourField]) || 0) + delta));
+    }
+    return values;
+  }
+
+  /** Formular-Fallback schickt alle Felder: unveränderte Stundenwerte nicht als "ausdrücklich" werten. */
+  function dropUnchangedHours(plan, date, values) {
+    const cur = plan.days[date] || {};
+    for (const f of HOUR_FIELDS) {
+      if (values[f] !== undefined && round2(values[f]) === round2(cur[f])) delete values[f];
     }
     return values;
   }
@@ -174,6 +189,7 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
         const entries = [];
         for (const [date, v] of Object.entries(days)) {
           const values = { ...pickNumeric(v), ...validateDayCodes(plan, date, v, codes) };
+          dropUnchangedHours(plan, date, values);
           applyAutoHours(plan, date, values, codes);
           entries.push(...applyDay(plan, date, values, base));
         }
