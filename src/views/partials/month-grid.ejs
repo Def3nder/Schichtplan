@@ -1,0 +1,123 @@
+<%
+  // Erwartet: data (monthPayload), shiftCodes, target, canEditPaidOut, returnTo ('month' | 'year')
+  const [gy, gm] = data.month.split('-');
+  const codeMap = {};
+  shiftCodes.forEach(function (c) { codeMap[c.code] = c; });
+  const styleFor = function (code) {
+    const c = codeMap[code];
+    return c ? 'background-color:' + c.color + ';color:' + c.textColor : '';
+  };
+  const hasBalance = data.carryIn !== null;
+  const neg = function (v) { return v !== null && v < 0 ? ' neg' : ''; };
+%>
+<section class="month-block" id="m-<%= data.month %>"
+         data-grid data-user-id="<%= target.id %>" data-year="<%= gy %>" data-month="<%= gm %>"
+         data-month-key="<%= data.month %>" data-version="<%= data.version %>">
+  <div class="print-head print-only">
+    <div class="print-title">Dienstplan für <%= monthLabel(data.month) %></div>
+    <div class="print-company"><%= company.name %> · <%= company.address %> · Tel.: <%= company.phone %> · IK: <%= company.ik %></div>
+  </div>
+  <h2 class="month-title no-print">
+    <% if (returnTo === 'year') { %><a href="/plan/<%= target.id %>/<%= gy %>/<%= gm %>"><%= monthLabel(data.month) %></a><% } else { %><%= monthLabel(data.month) %><% } %>
+  </h2>
+  <form method="post" action="/plan/<%= target.id %>/<%= gy %>/<%= gm %>" class="grid-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="version" value="<%= data.version %>" class="js-version">
+    <input type="hidden" name="returnTo" value="<%= returnTo %>">
+    <div class="grid-scroll">
+      <table class="grid">
+        <thead>
+          <tr>
+            <th class="c-name sticky-1" scope="col">Mitarbeiter</th>
+            <th class="c-hours sticky-2" scope="col">Stunden</th>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><th class="day missing" aria-hidden="true"></th><% continue; } %>
+              <th class="day<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>" scope="col"
+                  <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>><%= i + 1 %></th>
+            <% } %>
+            <th class="c-rest" scope="col">Rest</th>
+            <th class="c-restlabel"></th>
+          </tr>
+          <tr class="weekday-row">
+            <th class="c-name sticky-1"></th>
+            <th class="c-hours sticky-2"></th>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><th class="day missing" aria-hidden="true"></th><% continue; } %>
+              <th class="day<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>"
+                  <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>><%= d.weekday %></th>
+            <% } %>
+            <th class="c-rest"></th>
+            <th class="c-restlabel"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="row-plan">
+            <th class="c-name sticky-1" scope="row"><%= target.displayName %></th>
+            <td class="c-hours sticky-2"><span class="lbl">Soll</span><span class="val" data-f="soll"><%= fmtH(data.soll) %></span></td>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><td class="day missing"></td><% continue; } %>
+              <td class="day cell-shift<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>"
+                  <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>>
+                <select name="shift_<%= d.date %>" class="shift-select" data-date="<%= d.date %>"
+                        aria-label="Dienst <%= fmtDate(d.date) %>" style="<%= styleFor(d.shift) %>">
+                  <option value="">&nbsp;</option>
+                  <% shiftCodes.forEach(function (c) { if (c.active === false && c.code !== d.shift) return; %>
+                    <option value="<%= c.code %>" style="background-color:<%= c.color %>;color:<%= c.textColor %>"
+                            data-bg="<%= c.color %>" data-fg="<%= c.textColor %>"<%= c.code === d.shift ? ' selected' : '' %>><%= c.code %></option>
+                  <% }) %>
+                  <% if (d.shift && !codeMap[d.shift]) { %><option value="<%= d.shift %>" selected><%= d.shift %></option><% } %>
+                </select>
+                <span class="print-only print-val" style="<%= styleFor(d.shift) %>"><%= d.shift || '' %></span>
+              </td>
+            <% } %>
+            <td class="c-rest<%= neg(data.planMinusSoll) %>" data-f="planMinusSoll"><%= fmtH(data.planMinusSoll) %></td>
+            <td class="c-restlabel">Plan − Soll</td>
+          </tr>
+          <tr class="row-ot">
+            <th class="c-name sticky-1" scope="row">Mehrarbeit</th>
+            <td class="c-hours sticky-2"><span class="lbl">Übertrag</span><span class="val<%= neg(data.carryIn) %>" data-f="carryIn"><%= fmtH(data.carryIn) %></span></td>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><td class="day missing"></td><% continue; } %>
+              <td class="day cell-ot<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>">
+                <input name="ot_<%= d.date %>" class="ot-input" data-date="<%= d.date %>" inputmode="decimal"
+                       autocomplete="off" value="<%= fmtInput(d.overtime) %>" aria-label="Mehrarbeit <%= fmtDate(d.date) %> in Stunden">
+                <span class="print-only print-val"><%= fmtInput(d.overtime) %></span>
+              </td>
+            <% } %>
+            <td class="c-rest" data-f="overtime"><%= fmtH(data.overtime) %></td>
+            <td class="c-restlabel">Mehrarbeit</td>
+          </tr>
+          <tr class="row-balance">
+            <th class="c-name sticky-1" scope="row"><%= fmtH(data.weeklyHours) %> Std. pro Woche</th>
+            <td class="c-hours sticky-2"><span class="lbl">Plan</span><span class="val" data-f="plan"><%= fmtH(data.plan) %></span></td>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><td class="day missing"></td><% continue; } %>
+              <td class="day run<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %><%= neg(d.runningBalance) %>"
+                  data-run="<%= d.date %>"><%= hasBalance ? fmtH(d.runningBalance) : '' %></td>
+            <% } %>
+            <td class="c-rest saldo<%= neg(data.balance) %>" data-f="balance"><%= fmtH(data.balance) %></td>
+            <td class="c-restlabel">Saldo → Folgemonat</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid-foot">
+      <label class="paid-out">Ausgezahlte Stunden:
+        <% if (canEditPaidOut) { %>
+          <input name="paidOutHours" class="paid-out-input" inputmode="decimal" autocomplete="off"
+                 value="<%= fmtInput(data.paidOut) %>" placeholder="0,00">
+          <span class="print-only print-val"><%= fmtH(data.paidOut) %></span>
+        <% } else { %>
+          <strong data-f="paidOut"><%= fmtH(data.paidOut) %></strong>
+        <% } %>
+      </label>
+      <% if (!hasBalance) { %>
+        <span class="muted small">Vor dem Startmonat (<%= monthLabel(data.startMonth) %>) wird kein Saldo berechnet.</span>
+      <% } %>
+      <noscript>
+        <label class="reason-inline">Grund (optional) <input name="reason" maxlength="500"></label>
+        <button type="submit" class="btn primary">Monat speichern</button>
+      </noscript>
+    </div>
+  </form>
+</section>

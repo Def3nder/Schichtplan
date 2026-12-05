@@ -1,0 +1,14 @@
+<%- include('partials/head', { mainClass: 'container wide' }) %>
+<div class="page-head no-print">
+  <h1>
+    <a class="nav-arrow" href="<%= prevUrl %>" aria-label="Vormonat">‹</a>
+    <span>Dienstplan <%= monthLabel(data.month) %></span>
+    <a class="nav-arrow" href="<%= nextUrl %>" aria-label="Folgemonat">›</a>
+  </h1>
+  <p class="muted"><%= target.displayName %><%= target.position ? ' · ' + target.position : '' %></p>
+</div>
+<%- include('partials/plan-toolbar', { view: 'month', year: year, month: month }) %>
+<%- include('partials/month-grid', { data: data, returnTo: 'month' }) %>
+<%- include('partials/legend') %>
+<p class="hint no-print">Änderungen werden sofort gespeichert. Mehrarbeit in Stunden mit Komma (z. B. 1,5); Schritte von 0,25 h.</p>
+<%- include('partials/foot', { scripts: ['/static/js/plan-grid.js'] }) %>

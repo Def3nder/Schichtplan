@@ -1,0 +1,6 @@
+</main>
+<div id="save-status" class="save-status no-print" role="status" aria-live="polite" hidden></div>
+<% if (locals.scripts) { scripts.forEach(function (s) { %><script src="<%= s %>" defer></script>
+<% }) } %>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<div class="legend">
+  <span class="legend-title">Legende:</span>
+  <% shiftCodes.filter(function (c) { return c.active !== false; }).forEach(function (c) { %>
+    <span class="legend-item">
+      <span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span>
+      <%= c.label %><% if (c.timeFrom && c.timeTo) { %> (<%= c.timeFrom %>–<%= c.timeTo %>)<% } %>
+      · <%= c.hoursMode === 'daily' ? 'tägl. Arbeitszeit' : fmtH(c.hours) + ' h' %>
+    </span>
+  <% }) %>
+  <span class="legend-item"><span class="chip chip-weekend"></span> Wochenende</span>
+  <span class="legend-item"><span class="chip chip-holiday"></span> Feiertag Berlin</span>
+</div>

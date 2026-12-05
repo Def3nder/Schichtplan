@@ -1,0 +1,40 @@
+<%- include('../partials/head', { mainClass: 'container wide' }) %>
+<div class="page-head"><h1>Dienstkürzel</h1>
+  <p class="muted">Kürzel können nicht gelöscht, nur deaktiviert werden – bestehende Pläne rechnen weiter mit ihnen.
+  „Tägl. Arbeitszeit“ zählt die Wochenstunden / 5 des jeweiligen Mitarbeiters (z. B. Urlaub).</p>
+</div>
+<form method="post" action="/admin/shift-codes">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="count" value="<%= codes.length %>">
+  <div class="table-wrap">
+  <table class="data codes">
+    <thead><tr><th>Kürzel</th><th>Bezeichnung</th><th>Von</th><th>Bis</th><th>Stunden</th><th></th><th>Hintergrund</th><th>Text</th><th>Vorschau</th><th>Aktiv</th></tr></thead>
+    <tbody>
+      <% codes.concat([null]).forEach(function (c, i) { const isNew = c === null; c = c || { code: '', label: '', timeFrom: '', timeTo: '', hours: '', color: '#FFFFFF', textColor: '#000000', active: true }; %>
+        <tr class="<%= isNew ? 'new-row' : '' %>">
+          <td>
+            <% if (isNew) { %><input name="code_<%= i %>" maxlength="6" size="5" placeholder="Neu"><% } else { %>
+              <input type="hidden" name="code_<%= i %>" value="<%= c.code %>"><strong><%= c.code %></strong><% } %>
+          </td>
+          <td><input name="label_<%= i %>" value="<%= c.label %>" maxlength="40" size="14"></td>
+          <td><input type="time" name="timeFrom_<%= i %>" value="<%= c.timeFrom || '' %>"></td>
+          <td><input type="time" name="timeTo_<%= i %>" value="<%= c.timeTo || '' %>"></td>
+          <td>
+            <select name="mode_<%= i %>">
+              <option value="fixed"<%= c.hoursMode !== 'daily' ? ' selected' : '' %>>fest</option>
+              <option value="daily"<%= c.hoursMode === 'daily' ? ' selected' : '' %>>tägl. Arbeitszeit</option>
+            </select>
+          </td>
+          <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' ? '' : fmtInput(c.hours) || (isNew ? '' : '0') %>" size="4" inputmode="decimal" placeholder="h"></td>
+          <td><input type="color" name="color_<%= i %>" value="<%= c.color.toLowerCase() %>"></td>
+          <td><input type="color" name="textColor_<%= i %>" value="<%= c.textColor.toLowerCase() %>"></td>
+          <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code || 'Neu' %></span></td>
+          <td><input type="checkbox" name="active_<%= i %>"<%= c.active !== false ? ' checked' : '' %>></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <div class="form-actions"><button class="btn primary" type="submit">Speichern</button></div>
+</form>
+<%- include('../partials/foot') %>

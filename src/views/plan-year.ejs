@@ -1,0 +1,18 @@
+<%- include('partials/head', { mainClass: 'container wide' }) %>
+<div class="page-head no-print">
+  <h1>
+    <a class="nav-arrow" href="/plan/<%= target.id %>/<%= year - 1 %>" aria-label="Vorjahr">‹</a>
+    <span>Dienstplan <%= year %></span>
+    <a class="nav-arrow" href="/plan/<%= target.id %>/<%= year + 1 %>" aria-label="Folgejahr">›</a>
+  </h1>
+  <p class="muted"><%= target.displayName %><%= target.position ? ' · ' + target.position : '' %></p>
+</div>
+<%- include('partials/plan-toolbar', { view: 'year', year: year, month: null }) %>
+<nav class="month-jump no-print" aria-label="Monate">
+  <% months.forEach(function (m, i) { %><a href="#m-<%= m.month %>"><%= MONTH_NAMES[i].slice(0, 3) %></a><% }) %>
+</nav>
+<%- include('partials/legend') %>
+<% months.forEach(function (m) { %>
+  <%- include('partials/month-grid', { data: m, returnTo: 'year' }) %>
+<% }) %>
+<%- include('partials/foot', { scripts: ['/static/js/plan-grid.js'] }) %>

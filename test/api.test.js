@@ -1,0 +1,267 @@
+import { test, before, after, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+
+let dataDir;
+let app;
+let ctx;
+let pdl;
+let anna;
+let ben;
+const PW = 'geheim-12345';
+
+async function login(username, password = PW) {
+  const agent = request.agent(app);
+  const page = await agent.get('/login');
+  const token = /name="_csrf" value="([^"]+)"/.exec(page.text)[1];
+  const res = await agent.post('/login').type('form').send({ _csrf: token, username, password, next: '/' });
+  assert.equal(res.status, 302, `Login ${username}`);
+  // Nach Login wird das CSRF-Token erneuert -> von einer Seite lesen
+  const home = await agent.get(`/plan/${(await ctx.repos.users.findByUsername(username)).id}/2026/09`);
+  agent.csrf = /<meta name="csrf-token" content="([^"]+)"/.exec(home.text)[1];
+  return agent;
+}
+
+const patchDay = (agent, userId, date, body) => agent
+  .patch(`/api/plan/${userId}/2026/09/days/${date}`)
+  .set('X-CSRF-Token', agent.csrf)
+  .send(body);
+
+before(async () => {
+  dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dienstplan-test-'));
+  app = createApp({
+    isProd: false, sessionSecret: 'test-secret', dataDir, bcryptCost: 4, sessionMaxAgeHours: 1,
+    loginRateLimit: 1000, pruneIntervalMs: 0, company: { name: 'Test GmbH', address: 'Teststr. 1', phone: '0', ik: '1' },
+  });
+  ctx = app.locals.ctx;
+  const system = { id: 'system', displayName: 'System' };
+  const base = { password: PW, position: 'Fachkraft', weeklyHours: 30, active: true };
+  pdl = await ctx.services.users.createUser(system, { ...base, username: 'pdl', displayName: 'Leitung, Paula', role: 'pdl', startBalance: { month: '2026-09', hours: 0 } });
+  anna = await ctx.services.users.createUser(pdl, { ...base, username: 'anna', displayName: 'Arm, Anna', role: 'employee', startBalance: { month: '2026-09', hours: 10 } });
+  ben = await ctx.services.users.createUser(pdl, { ...base, username: 'ben', displayName: 'Bauer, Ben', role: 'employee', startBalance: { month: '2026-09', hours: 0 } });
+});
+
+after(async () => {
+  ctx.sessionStore?.close();
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+describe('Anmeldung', () => {
+  test('falsches Passwort -> 401, API ohne Login -> 401', async () => {
+    const agent = request.agent(app);
+    const page = await agent.get('/login');
+    const token = /name="_csrf" value="([^"]+)"/.exec(page.text)[1];
+    const res = await agent.post('/login').type('form').send({ _csrf: token, username: 'anna', password: 'falsch' });
+    assert.equal(res.status, 401);
+    const api = await request(app).get(`/api/plan/${anna.id}/2026/09`);
+    assert.equal(api.status, 401);
+  });
+
+  test('Seite ohne Login leitet zum Login', async () => {
+    const res = await request(app).get(`/plan/${anna.id}/2026/09`);
+    assert.equal(res.status, 302);
+    assert.match(res.headers.location, /^\/login/);
+  });
+
+  test('POST ohne CSRF-Token -> 403', async () => {
+    const agent = await login('anna');
+    const res = await agent.patch(`/api/plan/${anna.id}/2026/09/days/2026-09-01`).send({ shift: 'F6', version: 0 });
+    assert.equal(res.status, 403);
+  });
+});
+
+describe('Berechtigungen Mitarbeiter', () => {
+  test('darf fremden Plan nicht lesen oder ändern (403)', async () => {
+    const agent = await login('anna');
+    assert.equal((await agent.get(`/api/plan/${ben.id}/2026/09`)).status, 403);
+    assert.equal((await agent.get(`/plan/${ben.id}/2026/09`)).status, 403);
+    assert.equal((await agent.get(`/plan/${ben.id}/2026`)).status, 403);
+    assert.equal((await agent.get(`/api/summary/${ben.id}/2026`)).status, 403);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-01', { shift: 'F6', version: 0 })).status, 403);
+  });
+
+  test('darf fremde Historie, Übersicht und Verwaltung nicht sehen', async () => {
+    const agent = await login('anna');
+    assert.equal((await agent.get(`/history/${ben.id}`)).status, 403);
+    assert.equal((await agent.get('/overview/2026/09')).status, 403);
+    assert.equal((await agent.get('/admin/users')).status, 403);
+    assert.equal((await agent.get('/admin/shift-codes')).status, 403);
+    const own = await agent.get('/history');
+    assert.equal(own.status, 302);
+    assert.equal(own.headers.location, `/history/${anna.id}`);
+  });
+
+  test('darf paid-out nicht setzen (403), auch nicht beim eigenen Plan', async () => {
+    const agent = await login('anna');
+    const res = await agent.put(`/api/plan/${anna.id}/2026/09/paid-out`).set('X-CSRF-Token', agent.csrf).send({ hours: 5, version: 0 });
+    assert.equal(res.status, 403);
+  });
+
+  test('Formular-Fallback ignoriert Auszahlung von Mitarbeitern', async () => {
+    const agent = await login('ben');
+    const cur = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const res = await agent.post(`/plan/${ben.id}/2026/09`).type('form')
+      .send({ _csrf: agent.csrf, version: cur.version, 'shift_2026-09-02': 'S6', paidOutHours: '50' });
+    assert.equal(res.status, 302);
+    const after = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    assert.equal(after.paidOut, 0);
+    assert.equal(after.days[1].shift, 'S6');
+  });
+});
+
+describe('Planänderungen', () => {
+  test('PATCH speichert, berechnet Summen und schreibt Audit-Eintrag (alt -> neu)', async () => {
+    const agent = await login('anna');
+    let res = await patchDay(agent, anna.id, '2026-09-10', { shift: 'S6', version: 0, reason: 'Erstplanung' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.version, 1);
+    assert.equal(res.body.plan, 6);
+    assert.equal(res.body.carryIn, 10);
+    res = await patchDay(agent, anna.id, '2026-09-10', { shift: 'F6', overtime: '1,5', version: 1, reason: 'Tausch mit Kollegin' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.version, 2);
+    assert.equal(res.body.overtime, 1.5);
+    const day = res.body.days.find((d) => d.date === '2026-09-10');
+    assert.equal(day.shift, 'F6');
+    assert.equal(day.overtime, 1.5);
+
+    const audit = await ctx.repos.audit.query({ targetUserId: anna.id, month: '2026-09' });
+    const shiftChange = audit.find((e) => e.field === 'shift' && e.old === 'S6');
+    assert.ok(shiftChange, 'Audit für Schichtwechsel vorhanden');
+    assert.equal(shiftChange.new, 'F6');
+    assert.equal(shiftChange.actorId, anna.id);
+    assert.equal(shiftChange.reason, 'Tausch mit Kollegin');
+    assert.equal(shiftChange.date, '2026-09-10');
+    const ot = audit.find((e) => e.field === 'overtime');
+    assert.deepEqual([ot.old, ot.new], [0, 1.5]);
+
+    const hist = await agent.get(`/history/${anna.id}`);
+    assert.equal(hist.status, 200);
+    assert.match(hist.text, /Tausch mit Kollegin/);
+  });
+
+  test('Versionskonflikt -> 409', async () => {
+    const agent = await login('anna');
+    const cur = (await agent.get(`/api/plan/${anna.id}/2026/09`)).body;
+    const res = await patchDay(agent, anna.id, '2026-09-11', { shift: 'F6', version: cur.version - 1 });
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /zwischenzeitlich geändert/);
+  });
+
+  test('ungültiges Kürzel -> 400, ungültige Mehrarbeit -> 400, Datum außerhalb des Monats -> 400', async () => {
+    const agent = await login('anna');
+    const { version } = (await agent.get(`/api/plan/${anna.id}/2026/09`)).body;
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { shift: 'XX', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: '0,3', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: 25, version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: 'abc', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-10-01', { shift: 'F6', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-31', { shift: 'F6', version })).status, 400);
+  });
+
+  test('gleichzeitige Änderungen mit derselben Version: genau eine gewinnt, Rest 409', async () => {
+    const agent = await login('ben');
+    const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const dates = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18'];
+    const results = await Promise.all(dates.map((d) => patchDay(agent, ben.id, d, { shift: 'F6', version })));
+    const statuses = results.map((r) => r.status).sort();
+    assert.deepEqual(statuses, [200, 409, 409, 409, 409]);
+    const after = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    assert.equal(after.version, version + 1);
+  });
+});
+
+describe('PDL', () => {
+  test('sieht und bearbeitet fremde Pläne, Auszahlung reduziert Saldo und Übertrag', async () => {
+    const agent = await login('pdl');
+    const cur = (await agent.get(`/api/plan/${anna.id}/2026/09`)).body;
+    assert.equal((await agent.get(`/plan/${anna.id}/2026/09`)).status, 200);
+    assert.equal((await agent.get(`/plan/${anna.id}/2026`)).status, 200);
+
+    const res = await agent.put(`/api/plan/${anna.id}/2026/09/paid-out`).set('X-CSRF-Token', agent.csrf)
+      .send({ hours: '1,5', version: cur.version, reason: 'Auszahlung September' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.paidOut, 1.5);
+    assert.equal(res.body.balance, Math.round((cur.balance - 1.5) * 100) / 100);
+
+    const oct = (await agent.get(`/api/plan/${anna.id}/2026/10`)).body;
+    assert.equal(oct.carryIn, res.body.balance);
+
+    const audit = await ctx.repos.audit.query({ targetUserId: anna.id, field: 'paidOutHours' });
+    assert.equal(audit[0].actorId, pdl.id);
+    assert.equal(audit[0].new, 1.5);
+
+    const sum = (await agent.get(`/api/summary/${anna.id}/2026`)).body;
+    assert.equal(sum.months.length, 12);
+    assert.equal(sum.months[8].balance, res.body.balance);
+    assert.equal(sum.months[7].balance, null); // vor Startmonat
+  });
+
+  test('Übersicht, Verwaltung und gesamte Historie erreichbar', async () => {
+    const agent = await login('pdl');
+    const ov = await agent.get('/overview/2026/09');
+    assert.equal(ov.status, 200);
+    assert.match(ov.text, /Arm, Anna/);
+    assert.equal((await agent.get('/admin/users')).status, 200);
+    assert.equal((await agent.get('/admin/shift-codes')).status, 200);
+    assert.equal((await agent.get('/history')).status, 200);
+    assert.equal((await agent.get(`/history/${ben.id}`)).status, 200);
+  });
+
+  test('Wochenstunden-Änderung ab Monat lässt frühere Monate unverändert', async () => {
+    const agent = await login('pdl');
+    const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const res = await agent.post(`/admin/users/${ben.id}/edit`).type('form').send({
+      _csrf: agent.csrf, username: 'ben', displayName: 'Bauer, Ben', position: 'Fachkraft', role: 'employee',
+      active: 'on', weeklyHours: '20', weeklyHoursFrom: '2026-10', startMonth: '2026-09', startHours: '0',
+    });
+    assert.equal(res.status, 302);
+    const sep = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const oct = (await agent.get(`/api/plan/${ben.id}/2026/10`)).body;
+    assert.equal(sep.soll, before.soll);
+    assert.equal(sep.dailyHours, 6);
+    assert.equal(oct.dailyHours, 4);
+    assert.equal(oct.soll, 22 * 4); // Oktober 2026: 22 Arbeitstage
+  });
+
+  test('Dienstkürzel anlegen: neues Kürzel nutzbar, im Audit protokolliert', async () => {
+    const agent = await login('pdl');
+    const codes = await ctx.repos.shiftCodes.list();
+    const form = { _csrf: agent.csrf, count: String(codes.length) };
+    codes.forEach((c, i) => Object.assign(form, {
+      [`code_${i}`]: c.code, [`label_${i}`]: c.label, [`timeFrom_${i}`]: c.timeFrom || '', [`timeTo_${i}`]: c.timeTo || '',
+      [`mode_${i}`]: c.hoursMode === 'daily' ? 'daily' : 'fixed', [`hours_${i}`]: c.hours ?? '',
+      [`color_${i}`]: c.color, [`textColor_${i}`]: c.textColor, [`active_${i}`]: 'on',
+    }));
+    const n = codes.length;
+    Object.assign(form, {
+      [`code_${n}`]: 'N8', [`label_${n}`]: 'Nacht', [`timeFrom_${n}`]: '21:00', [`timeTo_${n}`]: '05:00',
+      [`mode_${n}`]: 'fixed', [`hours_${n}`]: '8', [`color_${n}`]: '#333333', [`textColor_${n}`]: '#ffffff', [`active_${n}`]: 'on',
+    });
+    const res = await agent.post('/admin/shift-codes').type('form').send(form);
+    assert.equal(res.status, 302);
+    const after = await ctx.repos.shiftCodes.list();
+    assert.equal(after.length, n + 1);
+    const audit = await ctx.repos.audit.query({ field: 'shiftCode' });
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].new.code, 'N8');
+
+    const { version } = (await agent.get(`/api/plan/${pdl.id}/2026/09`)).body;
+    const p = await agent.patch(`/api/plan/${pdl.id}/2026/09/days/2026-09-01`).set('X-CSRF-Token', agent.csrf).send({ shift: 'N8', version });
+    assert.equal(p.status, 200);
+    assert.equal(p.body.plan, 8);
+  });
+});
+
+describe('Hilfsendpunkte', () => {
+  test('Feiertage Berlin', async () => {
+    const agent = await login('anna');
+    const res = await agent.get('/api/holidays/2026');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.length, 10);
+  });
+});

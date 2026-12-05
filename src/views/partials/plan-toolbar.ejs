@@ -1,0 +1,31 @@
+<%
+  // Erwartet: target, employees, view ('month' | 'year'), year, month (optional)
+  const selfEdit = target.id === currentUser.id;
+%>
+<div class="toolbar no-print">
+  <% if (isPdl) { %>
+    <form method="get" action="/plan/go" class="inline-form js-autosubmit">
+      <input type="hidden" name="view" value="<%= view %>">
+      <input type="hidden" name="year" value="<%= year %>">
+      <% if (view === 'month') { %><input type="hidden" name="month" value="<%= month %>"><% } %>
+      <label>Mitarbeiter
+        <select name="userId">
+          <% employees.forEach(function (e) { %>
+            <option value="<%= e.id %>"<%= e.id === target.id ? ' selected' : '' %>><%= e.displayName %></option>
+          <% }) %>
+        </select>
+      </label>
+      <noscript><button class="btn" type="submit">Anzeigen</button></noscript>
+    </form>
+  <% } %>
+  <div class="view-switch" role="group" aria-label="Ansicht">
+    <a class="btn<%= view === 'month' ? ' active' : '' %>" href="/plan/<%= target.id %>/<%= year %>/<%= pad2(month || 1) %>">Monat</a>
+    <a class="btn<%= view === 'year' ? ' active' : '' %>" href="/plan/<%= target.id %>/<%= year %>">Jahr</a>
+  </div>
+  <label class="reason">Grund der Änderung (optional)
+    <input id="change-reason" maxlength="500" placeholder="<%= selfEdit ? 'z. B. Tausch mit Kollegin' : 'Empfohlen bei Änderungen für andere' %>"
+           class="<%= selfEdit ? '' : 'recommended' %>">
+  </label>
+  <a class="btn" href="/history/<%= target.id %>">Historie</a>
+  <button type="button" class="btn js-print">Drucken</button>
+</div>

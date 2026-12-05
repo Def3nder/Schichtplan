@@ -1,0 +1,18 @@
+<%- include('partials/head', { bodyClass: 'login-page' }) %>
+<section class="card login-card">
+  <h1>Dienstplan</h1>
+  <p class="muted"><%= company.name %></p>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <label>Benutzername
+      <input name="username" value="<%= username %>" autocomplete="username" required autofocus>
+    </label>
+    <label>Passwort
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="btn primary">Anmelden</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

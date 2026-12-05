@@ -1,0 +1,46 @@
+<%- include('../partials/head') %>
+<div class="page-head"><h1><%= title %></h1></div>
+<% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+<section class="card">
+  <form method="post" action="<%= isNew ? '/admin/users/new' : '/admin/users/' + editUser.id + '/edit' %>" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Name (Nachname, Vorname) <input name="displayName" value="<%= form.displayName %>" required maxlength="100"></label>
+    <label>Benutzername <input name="username" value="<%= form.username %>" required pattern="[A-Za-z0-9._\-]{3,40}" autocomplete="off"></label>
+    <label>Funktion <input name="position" value="<%= form.position %>" maxlength="100" placeholder="z. B. Fachkraft"></label>
+    <label>Rolle
+      <select name="role">
+        <% Object.keys(ROLES).forEach(function (r) { %><option value="<%= r %>"<%= form.role === r ? ' selected' : '' %>><%= ROLES[r] %></option><% }) %>
+      </select>
+    </label>
+    <label>Wochenstunden <input name="weeklyHours" value="<%= form.weeklyHours %>" inputmode="decimal" required>
+      <small class="muted">Tägliche Arbeitszeit = Wochenstunden / 5</small>
+    </label>
+    <% if (!isNew) { %>
+      <label>Wochenstunden gültig ab <input type="month" name="weeklyHoursFrom" value="<%= form.weeklyHoursFrom %>" required>
+        <small class="muted">Frühere Monate rechnen mit den bisherigen Stunden.</small>
+      </label>
+    <% } %>
+    <label>Startmonat (erster erfasster Monat) <input type="month" name="startMonth" value="<%= form.startMonth %>" required></label>
+    <label>Saldo-Übertrag Startwert (Std., + / −) <input name="startHours" value="<%= form.startHours %>" inputmode="decimal" required></label>
+    <% if (isNew) { %>
+      <label>Startpasswort (mind. 8 Zeichen) <input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <% } %>
+    <label class="check"><input type="checkbox" name="active"<%= form.active ? ' checked' : '' %>> Zugang aktiv</label>
+    <div class="form-actions">
+      <button class="btn primary" type="submit">Speichern</button>
+      <a class="btn" href="/admin/users">Abbrechen</a>
+    </div>
+  </form>
+</section>
+<% if (!isNew) { %>
+<section class="card">
+  <h2>Passwort zurücksetzen</h2>
+  <form method="post" action="/admin/users/<%= editUser.id %>/password" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Neues Passwort (mind. 8 Zeichen) <input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <label>Wiederholen <input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+    <div class="form-actions"><button class="btn" type="submit">Passwort setzen</button></div>
+  </form>
+</section>
+<% } %>
+<%- include('../partials/foot') %>

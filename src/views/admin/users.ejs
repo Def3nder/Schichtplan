@@ -1,0 +1,29 @@
+<%- include('../partials/head') %>
+<div class="page-head row">
+  <h1>Mitarbeiter</h1>
+  <a class="btn primary" href="/admin/users/new">+ Mitarbeiter anlegen</a>
+</div>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>Name</th><th>Benutzername</th><th>Funktion</th><th>Rolle</th><th class="num">Std./Woche</th><th>Startwert</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    <% users.forEach(function (u) { %>
+      <tr class="<%= u.active ? '' : 'inactive' %>">
+        <td><%= u.displayName %></td>
+        <td><%= u.username %></td>
+        <td><%= u.position || '' %></td>
+        <td><%= ROLES[u.role] %></td>
+        <td class="num"><%= fmtH(weeklyHoursNow(u)) %></td>
+        <td><%= u.startBalance ? monthLabel(u.startBalance.month) + ': ' + fmtH(u.startBalance.hours) + ' h' : '–' %></td>
+        <td><%= u.active ? 'aktiv' : 'deaktiviert' %></td>
+        <td class="nowrap">
+          <a href="/admin/users/<%= u.id %>/edit">Bearbeiten</a> ·
+          <a href="/plan/<%= u.id %>/<%= new Date().getFullYear() %>">Plan</a> ·
+          <a href="/history/<%= u.id %>">Historie</a>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+</div>
+<%- include('../partials/foot') %>

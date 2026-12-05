@@ -1,0 +1,37 @@
+/* Druckansicht: Querformat, ein Monat pro Seite (Aufbau wie Excel-Ausdruck) */
+@page { size: A4 landscape; margin: 8mm; }
+
+html { font-size: 10px; }
+body { background: #fff !important; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.no-print, .topbar, .toolbar, .flash, .save-status, .month-jump, .hint, .page-head, noscript { display: none !important; }
+.print-only { display: block !important; }
+.container, .container.wide { padding: 0; max-width: none; }
+
+.month-block { border: 0; padding: 0; margin: 0; page-break-after: always; break-after: page; break-inside: avoid; }
+.month-block:last-of-type { page-break-after: auto; break-after: auto; }
+.print-head { display: flex !important; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+.print-title { font-size: 15px; font-weight: 700; }
+.print-company { font-size: 9px; }
+
+.grid-scroll { overflow: visible; }
+table.grid { width: 100%; font-size: 9px; table-layout: fixed; }
+table.grid th, table.grid td { height: 7mm; border-color: #000 !important; }
+.sticky-1, .sticky-2 { position: static; box-shadow: none; }
+.c-name, .c-name.sticky-1 { width: 30mm; min-width: 0; max-width: none; }
+.c-hours { width: 22mm; min-width: 0; }
+table.grid .day { width: auto; min-width: 0; }
+.c-rest { width: 14mm; min-width: 0; }
+.c-restlabel { width: 22mm; }
+
+/* Editoren ausblenden, Werte als Text zeigen */
+.shift-select, .ot-input, .paid-out-input { display: none !important; }
+.print-val { display: flex !important; align-items: center; justify-content: center; width: 100%; height: 100%; font-weight: 700; }
+.cell-ot .print-val { font-weight: 400; }
+.cell-ot:not(.weekend):not(.holiday) { background: #fff; }
+td.run { font-size: 7px; color: #555; }
+.grid-foot { justify-content: flex-end; }
+.paid-out .print-val { display: inline !important; font-weight: 700; }
+
+.legend { font-size: 9px; margin-top: 3mm; }
+table.data { font-size: 10px; }
+.table-wrap { border: 0; }

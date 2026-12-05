@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <% if (locals.csrfToken) { %><meta name="csrf-token" content="<%= csrfToken %>"><% } %>
+  <title><%= locals.title ? title + ' · ' : '' %>Dienstplan</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/print.css" media="print">
+</head>
+<body class="<%= locals.bodyClass || '' %>">
+<% if (locals.currentUser) { %>
+<header class="topbar no-print">
+  <a class="brand" href="/">Dienstplan</a>
+  <nav class="mainnav" aria-label="Hauptnavigation">
+    <a href="/" class="<%= currentPath.startsWith('/plan/' + currentUser.id) ? 'active' : '' %>">Mein Plan</a>
+    <a href="/history/<%= currentUser.id %>" class="<%= currentPath === '/history/' + currentUser.id ? 'active' : '' %>">Meine Änderungen</a>
+    <% if (isPdl) { %>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a href="/overview" class="<%= currentPath.startsWith('/overview') ? 'active' : '' %>">Übersicht</a>
+      <a href="/admin/users" class="<%= currentPath.startsWith('/admin/users') ? 'active' : '' %>">Mitarbeiter</a>
+      <a href="/admin/shift-codes" class="<%= currentPath.startsWith('/admin/shift-codes') ? 'active' : '' %>">Dienstkürzel</a>
+      <a href="/history" class="<%= currentPath === '/history' ? 'active' : '' %>">Alle Änderungen</a>
+    <% } %>
+  </nav>
+  <div class="userbox">
+    <span class="username" title="<%= currentUser.username %>"><%= currentUser.displayName %><% if (isPdl) { %> <span class="badge">PDL</span><% } %></span>
+    <a href="/account/password">Passwort</a>
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+      <button type="submit" class="linkbtn">Abmelden</button>
+    </form>
+  </div>
+</header>
+<% } %>
+<main class="<%= locals.mainClass || 'container' %>">
+<% if (locals.flash) { %>
+  <div class="flash flash-<%= flash.type %> no-print" role="status"><%= flash.message %></div>
+<% } %>
