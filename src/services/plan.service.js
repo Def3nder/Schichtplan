@@ -3,6 +3,7 @@ import { toApiResult, weeklyHoursForMonth } from '../domain/balance.js';
 import { monthKeyOfDate, parseIsoDate } from '../domain/calendar.js';
 import { badRequest, conflict } from './errors.js';
 import { startMonthOf } from './summary.service.js';
+import { ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
@@ -11,12 +12,24 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
     if (Number(version) !== plan.version) throw conflict();
   }
 
-  async function validateShift(code, currentCode, codes) {
+  /** Prüft ein Kürzel für eine Zeile (shift | baumschulen | night). */
+  function validateCode(field, code, currentCode, codes) {
     if (code == null) return null;
     if (code === currentCode) return code; // unverändert – auch wenn Kürzel inzwischen deaktiviert
     const def = codes.get(code);
     if (!def || def.active === false) throw badRequest(`Unbekanntes oder inaktives Dienstkürzel „${code}“.`);
+    if (categoryOf(def) !== field) throw badRequest(`Das Kürzel „${code}“ gehört nicht in die Zeile „${ROW_LABELS[field]}“.`);
     return code;
+  }
+
+  /** Validiert alle übergebenen Kürzelfelder eines Tages gegen den aktuellen Stand. */
+  function validateDayCodes(plan, date, values, codes) {
+    const cur = plan.days[date] || {};
+    const out = {};
+    for (const f of SHIFT_FIELDS) {
+      if (values[f] !== undefined) out[f] = validateCode(f, values[f], cur[f] || null, codes);
+    }
+    return out;
   }
 
   function assertDateInMonth(date, month) {
@@ -25,23 +38,30 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
     }
   }
 
-  /** Setzt shift/overtime eines Tages in plan.days und liefert Audit-Einträge der tatsächlichen Änderungen. */
-  function applyDay(plan, date, { shift, overtime }, base) {
+  /**
+   * Setzt Kürzel (shift/baumschulen/night) und Mehrarbeit eines Tages in plan.days
+   * und liefert Audit-Einträge der tatsächlichen Änderungen.
+   */
+  function applyDay(plan, date, values, base) {
     const cur = plan.days[date] || {};
-    const oldShift = cur.shift || null;
-    const oldOt = round2(cur.overtime);
-    const next = { shift: oldShift, overtime: oldOt };
+    const next = {};
+    for (const f of SHIFT_FIELDS) next[f] = cur[f] || null;
+    next.overtime = round2(cur.overtime);
     const entries = [];
-    if (shift !== undefined && shift !== oldShift) {
-      next.shift = shift;
-      entries.push({ ...base, field: 'shift', date, old: oldShift, new: shift });
+    for (const f of SHIFT_FIELDS) {
+      if (values[f] !== undefined && values[f] !== next[f]) {
+        entries.push({ ...base, field: f, date, old: next[f], new: values[f] });
+        next[f] = values[f];
+      }
     }
-    if (overtime !== undefined && round2(overtime) !== oldOt) {
-      next.overtime = round2(overtime);
-      entries.push({ ...base, field: 'overtime', date, old: oldOt, new: next.overtime });
+    if (values.overtime !== undefined && round2(values.overtime) !== next.overtime) {
+      entries.push({ ...base, field: 'overtime', date, old: next.overtime, new: round2(values.overtime) });
+      next.overtime = round2(values.overtime);
     }
-    if (!next.shift && !next.overtime) delete plan.days[date];
-    else plan.days[date] = next;
+    // Leere Felder nicht speichern; Tag ohne Inhalt entfernen
+    const compact = Object.fromEntries(Object.entries(next).filter(([, v]) => v));
+    if (!Object.keys(compact).length) delete plan.days[date];
+    else plan.days[date] = { shift: next.shift, overtime: next.overtime, ...compact };
     return entries;
   }
 
@@ -90,14 +110,13 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
   return {
     monthPayload,
 
-    async updateDay({ actor, target, month, date, shift, overtime, reason, version }) {
+    async updateDay({ actor, target, month, date, overtime, reason, version, ...rest }) {
       assertDateInMonth(date, month);
       const codes = await shiftCodes.map();
       const res = await commit(target, month, async (plan) => {
         checkVersion(plan, version);
-        const cur = plan.days[date]?.shift || null;
-        const validShift = shift === undefined ? undefined : await validateShift(shift, cur, codes);
-        return applyDay(plan, date, { shift: validShift, overtime }, auditBase(actor, target, month, reason));
+        const values = { ...validateDayCodes(plan, date, rest, codes), overtime };
+        return applyDay(plan, date, values, auditBase(actor, target, month, reason));
       });
       return { ...(await monthPayload(target, month)), changes: res.changes };
     },
@@ -126,9 +145,8 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
         const base = auditBase(actor, target, month, reason);
         const entries = [];
         for (const [date, v] of Object.entries(days)) {
-          const cur = plan.days[date]?.shift || null;
-          const shift = v.shift === undefined ? undefined : await validateShift(v.shift, cur, codes);
-          entries.push(...applyDay(plan, date, { shift, overtime: v.overtime }, base));
+          const values = { ...validateDayCodes(plan, date, v, codes), overtime: v.overtime };
+          entries.push(...applyDay(plan, date, values, base));
         }
         if (paidOutHours !== undefined && round2(paidOutHours) !== round2(plan.paidOutHours)) {
           entries.push({ ...base, field: 'paidOutHours', old: round2(plan.paidOutHours), new: round2(paidOutHours) });

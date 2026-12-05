@@ -9,6 +9,7 @@ import {
 } from '../validation.js';
 import { weeklyHoursForMonth } from '../domain/balance.js';
 import { currentYearMonth } from './params.js';
+import { SHIFT_ROWS } from '../domain/shiftRows.js';
 
 function userFormFromBody(body) {
   return {
@@ -130,7 +131,7 @@ export default function adminRoutes(ctx) {
   });
 
   router.get('/shift-codes', async (req, res) => {
-    res.render('admin/shift-codes', { title: 'Dienstkürzel', codes: await ctx.repos.shiftCodes.list() });
+    res.render('admin/shift-codes', { title: 'Dienstkürzel', codes: await ctx.repos.shiftCodes.list(), SHIFT_ROWS });
   });
 
   router.post('/shift-codes', async (req, res) => {
@@ -149,7 +150,8 @@ export default function adminRoutes(ctx) {
         timeFrom: String(req.body[`timeFrom_${i}`] || '').trim(),
         timeTo: String(req.body[`timeTo_${i}`] || '').trim(),
         hoursMode: mode,
-        hours: mode === 'daily' ? undefined : hours ?? Number.NaN,
+        hours: mode === 'daily' ? undefined : hours,
+        category: req.body[`category_${i}`],
         color: req.body[`color_${i}`],
         textColor: req.body[`textColor_${i}`],
         active: req.body[`active_${i}`] === 'on',

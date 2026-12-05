@@ -6,6 +6,7 @@ import { monthDates, nextMonthKey, prevMonthKey, parseMonthKey, toMonthKey } fro
 import { toApiResult, weeklyHoursForMonth } from '../domain/balance.js';
 import { hoursSchema, overtimeSchema, parseOrThrow } from '../validation.js';
 import { z } from 'zod';
+import { SHIFT_FIELDS } from '../domain/shiftRows.js';
 import { monthFromParams, parseYear, currentYearMonth, parseMonth } from './params.js';
 
 const monthUrl = (userId, key) => {
@@ -68,7 +69,9 @@ export default function planRoutes(ctx) {
       const days = {};
       for (const date of monthDates(year, month)) {
         const v = {};
-        if (`shift_${date}` in req.body) v.shift = String(req.body[`shift_${date}`]).trim() || null;
+        for (const f of SHIFT_FIELDS) {
+          if (`${f}_${date}` in req.body) v[f] = String(req.body[`${f}_${date}`]).trim() || null;
+        }
         if (`ot_${date}` in req.body) v.overtime = parseOrThrow(overtimeSchema, req.body[`ot_${date}`]);
         if (Object.keys(v).length) days[date] = v;
       }

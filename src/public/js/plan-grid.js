@@ -70,6 +70,7 @@
     var bg = opt && opt.dataset.bg;
     sel.style.backgroundColor = bg || '';
     sel.style.color = (opt && opt.dataset.fg) || '';
+    if (opt && sel.parentNode.tagName === 'TD') sel.parentNode.title = opt.title || '';
     var printVal = sel.parentNode.querySelector('.print-val');
     if (printVal) {
       printVal.textContent = sel.value;
@@ -90,18 +91,24 @@
       });
     });
     var hasBalance = d.carryIn !== null;
+    Object.keys(d.extras || {}).forEach(function (f) {
+      grid.querySelectorAll('[data-f="extra-' + f + '-count"]').forEach(function (el) { el.textContent = d.extras[f].count; });
+      grid.querySelectorAll('[data-f="extra-' + f + '-hours"]').forEach(function (el) { el.textContent = fmtH(d.extras[f].hours); });
+    });
     d.days.forEach(function (day) {
       var run = grid.querySelector('[data-run="' + day.date + '"]');
       if (run) {
         run.textContent = hasBalance ? fmtH(day.runningBalance) : '';
         setNeg(run, day.runningBalance);
       }
-      var sel = grid.querySelector('.shift-select[data-date="' + day.date + '"]');
-      if (sel && document.activeElement !== sel && sel.value !== (day.shift || '')) {
-        sel.value = day.shift || '';
-        styleSelect(sel);
-      }
-      if (sel) sel.dataset.prev = day.shift || '';
+      grid.querySelectorAll('.shift-select[data-date="' + day.date + '"]').forEach(function (sel) {
+        var value = day[sel.dataset.field] || '';
+        if (document.activeElement !== sel && sel.value !== value) {
+          sel.value = value;
+          styleSelect(sel);
+        }
+        sel.dataset.prev = value;
+      });
       var ot = grid.querySelector('.ot-input[data-date="' + day.date + '"]');
       if (ot) {
         if (document.activeElement !== ot) ot.value = fmtInput(day.overtime);
@@ -179,8 +186,10 @@
 
     if (el.classList.contains('shift-select')) {
       var prevShift = el.dataset.prev || '';
+      var body = {};
+      body[el.dataset.field || 'shift'] = el.value || null;
       styleSelect(el);
-      save(grid, el, 'PATCH', apiUrl(grid, '/days/' + el.dataset.date), { shift: el.value || null }, function () {
+      save(grid, el, 'PATCH', apiUrl(grid, '/days/' + el.dataset.date), body, function () {
         el.value = prevShift;
         styleSelect(el);
       });

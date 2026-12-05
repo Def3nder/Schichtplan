@@ -5,6 +5,9 @@ import {
 } from '../src/domain/balance.js';
 
 const SHIFT_CODES = new Map([
+  ['F', { code: 'F', hours: 0 }],
+  ['FKK', { code: 'FKK', category: 'baumschulen', hours: 6.5 }],
+  ['NS', { code: 'NS', category: 'night', hours: null }],
   ['F6', { code: 'F6', hours: 6 }],
   ['S6', { code: 'S6', hours: 6 }],
   ['U', { code: 'U', hoursMode: 'daily' }],
@@ -148,4 +151,19 @@ test('Viertelstunden ohne Float-Fehler', () => {
   for (let d = 1; d <= 30; d++) days[`2026-09-${String(d).padStart(2, '0')}`] = { overtime: 0.1 * 1 + 0.15 };
   const r = toApiResult(computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days, carryInMinutes: 0 }));
   assert.equal(r.overtime, 7.5);
+});
+
+test('2. Arbeitsplatz wird separat gezählt und ändert Plan/Saldo nicht', () => {
+  const base = computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days: septDays(), carryInMinutes: 0 });
+  const days = septDays();
+  days['2026-09-05'] = { baumschulen: 'FKK', night: 'NS' };
+  days['2026-09-06'] = { shift: 'F', baumschulen: 'FKK' };
+  const r = toApiResult(computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days, carryInMinutes: 0 }));
+  assert.equal(r.plan, 126);
+  assert.equal(r.balance, toApiResult(base).balance);
+  assert.deepEqual(r.extras.baumschulen, { count: 2, hours: 13 });
+  assert.deepEqual(r.extras.night, { count: 1, hours: 0 }); // ohne Stunden: nur Anzahl
+  assert.equal(r.days[4].baumschulen, 'FKK');
+  assert.equal(r.days[5].shift, 'F');
+  assert.equal(r.days[5].shiftHours, 0);
 });

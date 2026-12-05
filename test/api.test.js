@@ -240,7 +240,7 @@ describe('PDL', () => {
     const n = codes.length;
     Object.assign(form, {
       [`code_${n}`]: 'N8', [`label_${n}`]: 'Nacht', [`timeFrom_${n}`]: '21:00', [`timeTo_${n}`]: '05:00',
-      [`mode_${n}`]: 'fixed', [`hours_${n}`]: '8', [`color_${n}`]: '#333333', [`textColor_${n}`]: '#ffffff', [`active_${n}`]: 'on',
+      [`mode_${n}`]: 'fixed', [`hours_${n}`]: '8', [`category_${n}`]: 'shift', [`color_${n}`]: '#333333', [`textColor_${n}`]: '#ffffff', [`active_${n}`]: 'on',
     });
     const res = await agent.post('/admin/shift-codes').type('form').send(form);
     assert.equal(res.status, 302);
@@ -254,6 +254,63 @@ describe('PDL', () => {
     const p = await agent.patch(`/api/plan/${pdl.id}/2026/09/days/2026-09-01`).set('X-CSRF-Token', agent.csrf).send({ shift: 'N8', version });
     assert.equal(p.status, 200);
     assert.equal(p.body.plan, 8);
+  });
+});
+
+describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
+  test('Kürzel werden separat gezählt und beeinflussen den Saldo nicht', async () => {
+    const agent = await login('ben');
+    const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    let res = await patchDay(agent, ben.id, '2026-09-21', { baumschulen: 'FKK', version: before.version });
+    assert.equal(res.status, 200);
+    res = await patchDay(agent, ben.id, '2026-09-21', { night: 'NS', version: res.body.version, reason: 'Vertretung' });
+    assert.equal(res.status, 200);
+    res = await patchDay(agent, ben.id, '2026-09-22', { baumschulen: 'SDWM', version: res.body.version });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.extras.baumschulen, { count: 2, hours: 0 });
+    assert.deepEqual(res.body.extras.night, { count: 1, hours: 0 });
+    assert.equal(res.body.plan, before.plan);
+    assert.equal(res.body.balance, before.balance);
+    const day = res.body.days.find((d) => d.date === '2026-09-21');
+    assert.equal(day.baumschulen, 'FKK');
+    assert.equal(day.night, 'NS');
+
+    const audit = await ctx.repos.audit.query({ targetUserId: ben.id, field: 'night' });
+    assert.equal(audit[0].new, 'NS');
+    assert.equal(audit[0].reason, 'Vertretung');
+    const hist = await agent.get(`/history/${ben.id}?field=baumschulen`);
+    assert.match(hist.text, /FKK/);
+  });
+
+  test('Kürzel nur in der eigenen Zeile erlaubt (400)', async () => {
+    const agent = await login('ben');
+    const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulen: 'F6', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { night: 'FKK', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { shift: 'NM', version })).status, 400);
+  });
+
+  test('„F“ (frei) ist in der Planzeile wählbar und zählt 0 Stunden', async () => {
+    const agent = await login('ben');
+    const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const res = await patchDay(agent, ben.id, '2026-09-24', { shift: 'F', version: before.version });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.days.find((d) => d.date === '2026-09-24').shift, 'F');
+    assert.equal(res.body.plan, before.plan);
+  });
+
+  test('Formular-Fallback speichert auch Baumschulenstraße und Nacht', async () => {
+    const agent = await login('ben');
+    const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const res = await agent.post(`/plan/${ben.id}/2026/09`).type('form')
+      .send({ _csrf: agent.csrf, version, 'baumschulen_2026-09-25': 'FDW', 'night_2026-09-25': 'NKK' });
+    assert.equal(res.status, 302);
+    const after = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    const day = after.days.find((d) => d.date === '2026-09-25');
+    assert.deepEqual([day.baumschulen, day.night], ['FDW', 'NKK']);
+    const page = await agent.get(`/plan/${ben.id}/2026/09`);
+    assert.match(page.text, /Baumschulenstraße/);
+    assert.match(page.text, /name="night_2026-09-25"/);
   });
 });
 

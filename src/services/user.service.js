@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { badRequest, notFound } from './errors.js';
 import { compareMonthKeys } from '../domain/calendar.js';
+import { ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
 
 export const ROLES = { employee: 'Mitarbeiter', pdl: 'PDL (Admin)' };
 const USERNAME = /^[a-z0-9._-]{3,40}$/i;
@@ -12,7 +13,9 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function canonicalCode(c) {
   return JSON.stringify({
     code: c.code, label: c.label, timeFrom: c.timeFrom || null, timeTo: c.timeTo || null,
-    hoursMode: c.hoursMode === 'daily' ? 'daily' : null, hours: c.hoursMode === 'daily' ? null : Number(c.hours),
+    category: categoryOf(c),
+    hoursMode: c.hoursMode === 'daily' ? 'daily' : null,
+    hours: c.hoursMode === 'daily' || c.hours == null ? null : Number(c.hours),
     color: String(c.color).toUpperCase(), textColor: String(c.textColor).toUpperCase(), active: c.active !== false,
   });
 }
@@ -157,8 +160,10 @@ export function createUserService({ users, shiftCodes, audit, summary, bcryptCos
     },
 
     /**
-     * Dienstkürzel speichern. rows: [{ code, label, timeFrom, timeTo, hoursMode, hours, color, textColor, active }]
-     * Bestehende Kürzel können nicht gelöscht, nur deaktiviert werden (alte Pläne rechnen weiter).
+     * Dienstkürzel speichern. rows: [{ code, category, label, timeFrom, timeTo, hoursMode, hours, color, textColor, active }]
+     * Bestehende Kürzel können nicht gelöscht, nur deaktiviert werden (alte Pläne rechnen weiter);
+     * die Zeile (category) eines bestehenden Kürzels bleibt fest.
+     * Für die Planzeile sind Stunden Pflicht, beim 2. Arbeitsplatz optional (leer = nur Anzahl zählen).
      */
     async saveShiftCodes(actor, rows) {
       const entries = [];
@@ -175,23 +180,30 @@ export function createUserService({ users, shiftCodes, audit, summary, bcryptCos
           for (const c of [r.color, r.textColor]) {
             if (!COLOR.test(c || '')) throw badRequest(`Kürzel „${code}“: Farbe bitte als #RRGGBB.`);
           }
+          const idx = codes.findIndex((c) => c.code === code);
+          const old = idx >= 0 ? codes[idx] : null;
+          if (old && r.isNew) throw badRequest(`Kürzel „${code}“ existiert bereits.`);
+          const category = old ? categoryOf(old) : r.category;
+          if (!SHIFT_FIELDS.includes(category)) throw badRequest(`Kürzel „${code}“: bitte eine Zeile wählen.`);
+          const hours = r.hours == null || r.hours === '' ? null : r.hours;
+          if (r.hoursMode !== 'daily' && hours == null && category === 'shift') {
+            throw badRequest(`Kürzel „${code}“: Stunden fehlen (Zeile „${ROW_LABELS.shift}“ zählt für den Saldo).`);
+          }
           const next = {
             code,
+            category,
             label,
             timeFrom: r.timeFrom || null,
             timeTo: r.timeTo || null,
-            ...(r.hoursMode === 'daily' ? { hoursMode: 'daily' } : { hours: r.hours }),
+            ...(r.hoursMode === 'daily' ? { hoursMode: 'daily' } : { hours }),
             color: r.color.toUpperCase(),
             textColor: r.textColor.toUpperCase(),
             active: r.active !== false,
           };
-          if (next.hours !== undefined && !(Number.isFinite(next.hours) && next.hours >= 0 && next.hours <= 24)) {
+          if (next.hours != null && !(Number.isFinite(next.hours) && next.hours >= 0 && next.hours <= 24)) {
             throw badRequest(`Kürzel „${code}“: Stunden zwischen 0 und 24.`);
           }
-          const idx = codes.findIndex((c) => c.code === code);
-          const old = idx >= 0 ? codes[idx] : null;
           if (old && canonicalCode(old) === canonicalCode(next)) continue;
-          if (old && r.isNew) throw badRequest(`Kürzel „${code}“ existiert bereits.`);
           if (idx >= 0) codes[idx] = next; else codes.push(next);
           entries.push(base(actor, null, { field: 'shiftCode', old, new: next }));
         }

@@ -9,6 +9,24 @@
   };
   const hasBalance = data.carryIn !== null;
   const neg = function (v) { return v !== null && v < 0 ? ' neg' : ''; };
+  const dayClass = function (d) { return (d.isWeekend ? ' weekend' : '') + (d.holiday ? ' holiday' : ''); };
+  /** Auswahlfeld für eine Kürzelzeile (shift | baumschulen | night) als HTML. */
+  const codeCell = function (d, field, ariaLabel) {
+    const current = d[field] || '';
+    let opts = '<option value="">&nbsp;</option>';
+    shiftCodes.forEach(function (c) {
+      if (c.category !== field || (c.active === false && c.code !== current)) return;
+      opts += '<option value="' + esc(c.code) + '" title="' + esc(c.label) + '" style="background-color:' + esc(c.color) + ';color:' + esc(c.textColor) + '"'
+        + ' data-bg="' + esc(c.color) + '" data-fg="' + esc(c.textColor) + '"' + (c.code === current ? ' selected' : '') + '>' + esc(c.code) + '</option>';
+    });
+    if (current && !codeMap[current]) opts += '<option value="' + esc(current) + '" selected>' + esc(current) + '</option>';
+    const title = codeMap[current] ? codeMap[current].label : (d.holiday || '');
+    const prefix = field === 'shift' ? 'shift' : field;
+    return '<td class="day cell-code cell-' + field + dayClass(d) + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>'
+      + '<select name="' + prefix + '_' + d.date + '" class="shift-select" data-field="' + field + '" data-date="' + d.date + '"'
+      + ' aria-label="' + esc(ariaLabel + ' ' + fmtDate(d.date)) + '" style="' + styleFor(current) + '">' + opts + '</select>'
+      + '<span class="print-only print-val" style="' + styleFor(current) + '">' + esc(current) + '</span></td>';
+  };
 %>
 <section class="month-block" id="m-<%= data.month %>"
          data-grid data-user-id="<%= target.id %>" data-year="<%= gy %>" data-month="<%= gm %>"
@@ -56,19 +74,7 @@
             <td class="c-hours sticky-2"><span class="lbl">Soll</span><span class="val" data-f="soll"><%= fmtH(data.soll) %></span></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><td class="day missing"></td><% continue; } %>
-              <td class="day cell-shift<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>"
-                  <% if (d.holiday) { %>title="<%= d.holiday %>"<% } %>>
-                <select name="shift_<%= d.date %>" class="shift-select" data-date="<%= d.date %>"
-                        aria-label="Dienst <%= fmtDate(d.date) %>" style="<%= styleFor(d.shift) %>">
-                  <option value="">&nbsp;</option>
-                  <% shiftCodes.forEach(function (c) { if (c.active === false && c.code !== d.shift) return; %>
-                    <option value="<%= c.code %>" style="background-color:<%= c.color %>;color:<%= c.textColor %>"
-                            data-bg="<%= c.color %>" data-fg="<%= c.textColor %>"<%= c.code === d.shift ? ' selected' : '' %>><%= c.code %></option>
-                  <% }) %>
-                  <% if (d.shift && !codeMap[d.shift]) { %><option value="<%= d.shift %>" selected><%= d.shift %></option><% } %>
-                </select>
-                <span class="print-only print-val" style="<%= styleFor(d.shift) %>"><%= d.shift || '' %></span>
-              </td>
+              <%- codeCell(d, 'shift', 'Dienst') %>
             <% } %>
             <td class="c-rest<%= neg(data.planMinusSoll) %>" data-f="planMinusSoll"><%= fmtH(data.planMinusSoll) %></td>
             <td class="c-restlabel">Plan − Soll</td>
@@ -98,6 +104,18 @@
             <td class="c-rest saldo<%= neg(data.balance) %>" data-f="balance"><%= fmtH(data.balance) %></td>
             <td class="c-restlabel">Saldo → Folgemonat</td>
           </tr>
+          <% EXTRA_ROWS.forEach(function (row, ri) { const ex = data.extras[row.field] || { count: 0, hours: 0 }; %>
+          <tr class="row-extra<%= ri === 0 ? ' extra-first' : '' %>" data-row="<%= row.field %>">
+            <th class="c-name sticky-1" scope="row"><%= row.label %></th>
+            <td class="c-hours sticky-2"><span class="lbl">Dienste</span><span class="val" data-f="extra-<%= row.field %>-count"><%= ex.count %></span></td>
+            <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
+              <% if (!d) { %><td class="day missing"></td><% continue; } %>
+              <%- codeCell(d, row.field, row.label) %>
+            <% } %>
+            <td class="c-rest" data-f="extra-<%= row.field %>-hours"><%= fmtH(ex.hours) %></td>
+            <td class="c-restlabel">Std. <%= row.short %></td>
+          </tr>
+          <% }) %>
         </tbody>
       </table>
     </div>

@@ -4,7 +4,7 @@
     if (v === null || v === undefined || v === '') return '–';
     if (field === 'overtime' || field === 'paidOutHours' || field === 'weeklyHours') return fmtH(v);
     if (field === 'startBalance') return monthLabel(v.month) + ': ' + fmtH(v.hours) + ' h';
-    if (field === 'shiftCode') return v.code + ' – ' + v.label + ' (' + (v.hoursMode === 'daily' ? 'tägl. AZ' : fmtH(v.hours) + ' h') + (v.active === false ? ', inaktiv' : '') + ')';
+    if (field === 'shiftCode') return v.code + ' – ' + v.label + ' (' + (v.hoursMode === 'daily' ? 'tägl. AZ' : v.hours == null ? 'ohne Stunden' : fmtH(v.hours) + ' h') + (v.active === false ? ', inaktiv' : '') + ')';
     return String(v);
   };
 %>
@@ -42,7 +42,7 @@
         <td><%= names[e.actorId] || e.actorName || e.actorId %></td>
         <% if (!target) { %><td><%= e.targetUserId ? (names[e.targetUserId] || e.targetUserId) : '–' %></td><% } %>
         <td><%= FIELD_LABELS[e.field] || e.field %></td>
-        <td class="nowrap"><%= e.date ? fmtDate(e.date) : (e.validFrom ? 'ab ' + monthLabel(e.validFrom) : (['shift','overtime','paidOutHours'].includes(e.field) ? monthLabel(e.month) : '')) %></td>
+        <td class="nowrap"><%= e.date ? fmtDate(e.date) : (e.validFrom ? 'ab ' + monthLabel(e.validFrom) : (['shift','baumschulen','night','overtime','paidOutHours'].includes(e.field) ? monthLabel(e.month) : '')) %></td>
         <td class="old"><%= show(e.field, e.old) %></td>
         <td aria-hidden="true">→</td>
         <td class="new"><%= show(e.field, e.new) %></td>

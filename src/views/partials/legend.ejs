@@ -1,12 +1,20 @@
 <div class="legend">
-  <span class="legend-title">Legende:</span>
-  <% shiftCodes.filter(function (c) { return c.active !== false; }).forEach(function (c) { %>
-    <span class="legend-item">
-      <span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span>
-      <%= c.label %><% if (c.timeFrom && c.timeTo) { %> (<%= c.timeFrom %>–<%= c.timeTo %>)<% } %>
-      · <%= c.hoursMode === 'daily' ? 'tägl. Arbeitszeit' : fmtH(c.hours) + ' h' %>
-    </span>
+  <% SHIFT_ROWS.forEach(function (row) {
+       const list = shiftCodes.filter(function (c) { return c.active !== false && c.category === row.field; });
+       if (!list.length) return; %>
+    <div class="legend-group">
+      <span class="legend-title"><%= row.label %>:</span>
+      <% list.forEach(function (c) { %>
+        <span class="legend-item">
+          <span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span>
+          <%= c.label %><% if (c.timeFrom && c.timeTo) { %> (<%= c.timeFrom %>–<%= c.timeTo %>)<% } %><%
+          if (c.hoursMode === 'daily') { %> · tägl. Arbeitszeit<% } else if (c.hours != null) { %> · <%= fmtH(c.hours) %> h<% } %>
+        </span>
+      <% }) %>
+    </div>
   <% }) %>
-  <span class="legend-item"><span class="chip chip-weekend"></span> Wochenende</span>
-  <span class="legend-item"><span class="chip chip-holiday"></span> Feiertag Berlin</span>
+  <div class="legend-group">
+    <span class="legend-item"><span class="chip chip-weekend"></span> Wochenende</span>
+    <span class="legend-item"><span class="chip chip-holiday"></span> Feiertag Berlin</span>
+  </div>
 </div>

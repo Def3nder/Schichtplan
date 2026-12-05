@@ -1,7 +1,14 @@
 <%- include('../partials/head', { mainClass: 'container wide' }) %>
+<%
+  // Laufender Index über alle Gruppen, damit die Feldnamen eindeutig bleiben.
+  let idx = 0;
+  const blank = { code: '', label: '', timeFrom: '', timeTo: '', hours: '', color: '#FFFFFF', textColor: '#000000', active: true };
+%>
 <div class="page-head"><h1>Dienstkürzel</h1>
   <p class="muted">Kürzel können nicht gelöscht, nur deaktiviert werden – bestehende Pläne rechnen weiter mit ihnen.
-  „Tägl. Arbeitszeit“ zählt die Wochenstunden / 5 des jeweiligen Mitarbeiters (z. B. Urlaub).</p>
+  „Tägl. Arbeitszeit“ zählt die Wochenstunden / 5 des jeweiligen Mitarbeiters (z. B. Urlaub).
+  Nur die Zeile <strong>Plan</strong> zählt für Soll und Saldo; Baumschulenstraße und Nacht (2. Arbeitsplatz)
+  werden separat gezählt – dort sind Stunden optional.</p>
 </div>
 <form method="post" action="/admin/shift-codes">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -9,29 +16,55 @@
   <div class="table-wrap">
   <table class="data codes">
     <thead><tr><th>Kürzel</th><th>Bezeichnung</th><th>Von</th><th>Bis</th><th>Stunden</th><th></th><th>Hintergrund</th><th>Text</th><th>Vorschau</th><th>Aktiv</th></tr></thead>
+    <% SHIFT_ROWS.forEach(function (row) { %>
+      <tbody>
+        <tr class="group-row"><th colspan="10">Zeile „<%= row.label %>“<%= row.countsToBalance ? '' : ' · 2. Arbeitsplatz, separat gezählt' %></th></tr>
+        <% codes.filter(function (c) { return c.category === row.field; }).forEach(function (c) { const i = idx++; %>
+          <tr>
+            <td><input type="hidden" name="code_<%= i %>" value="<%= c.code %>"><strong><%= c.code %></strong></td>
+            <td><input name="label_<%= i %>" value="<%= c.label %>" maxlength="60" size="22"></td>
+            <td><input type="time" name="timeFrom_<%= i %>" value="<%= c.timeFrom || '' %>"></td>
+            <td><input type="time" name="timeTo_<%= i %>" value="<%= c.timeTo || '' %>"></td>
+            <td>
+              <select name="mode_<%= i %>">
+                <option value="fixed"<%= c.hoursMode !== 'daily' ? ' selected' : '' %>>fest</option>
+                <option value="daily"<%= c.hoursMode === 'daily' ? ' selected' : '' %>>tägl. Arbeitszeit</option>
+              </select>
+            </td>
+            <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' || c.hours == null ? '' : (fmtInput(c.hours) || '0') %>" size="4" inputmode="decimal" placeholder="<%= row.countsToBalance ? 'h' : 'optional' %>"></td>
+            <td><input type="color" name="color_<%= i %>" value="<%= c.color.toLowerCase() %>"></td>
+            <td><input type="color" name="textColor_<%= i %>" value="<%= c.textColor.toLowerCase() %>"></td>
+            <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span></td>
+            <td><input type="checkbox" name="active_<%= i %>"<%= c.active !== false ? ' checked' : '' %>></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    <% }) %>
     <tbody>
-      <% codes.concat([null]).forEach(function (c, i) { const isNew = c === null; c = c || { code: '', label: '', timeFrom: '', timeTo: '', hours: '', color: '#FFFFFF', textColor: '#000000', active: true }; %>
-        <tr class="<%= isNew ? 'new-row' : '' %>">
-          <td>
-            <% if (isNew) { %><input name="code_<%= i %>" maxlength="6" size="5" placeholder="Neu"><% } else { %>
-              <input type="hidden" name="code_<%= i %>" value="<%= c.code %>"><strong><%= c.code %></strong><% } %>
-          </td>
-          <td><input name="label_<%= i %>" value="<%= c.label %>" maxlength="40" size="14"></td>
-          <td><input type="time" name="timeFrom_<%= i %>" value="<%= c.timeFrom || '' %>"></td>
-          <td><input type="time" name="timeTo_<%= i %>" value="<%= c.timeTo || '' %>"></td>
-          <td>
-            <select name="mode_<%= i %>">
-              <option value="fixed"<%= c.hoursMode !== 'daily' ? ' selected' : '' %>>fest</option>
-              <option value="daily"<%= c.hoursMode === 'daily' ? ' selected' : '' %>>tägl. Arbeitszeit</option>
-            </select>
-          </td>
-          <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' ? '' : fmtInput(c.hours) || (isNew ? '' : '0') %>" size="4" inputmode="decimal" placeholder="h"></td>
-          <td><input type="color" name="color_<%= i %>" value="<%= c.color.toLowerCase() %>"></td>
-          <td><input type="color" name="textColor_<%= i %>" value="<%= c.textColor.toLowerCase() %>"></td>
-          <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code || 'Neu' %></span></td>
-          <td><input type="checkbox" name="active_<%= i %>"<%= c.active !== false ? ' checked' : '' %>></td>
-        </tr>
-      <% }) %>
+      <% const n = codes.length; const c = blank; %>
+      <tr class="group-row"><th colspan="10">Neues Kürzel</th></tr>
+      <tr class="new-row">
+        <td>
+          <input name="code_<%= n %>" maxlength="6" size="5" placeholder="Kürzel">
+          <select name="category_<%= n %>" aria-label="Zeile">
+            <% SHIFT_ROWS.forEach(function (row) { %><option value="<%= row.field %>"><%= row.short %></option><% }) %>
+          </select>
+        </td>
+        <td><input name="label_<%= n %>" maxlength="60" size="22"></td>
+        <td><input type="time" name="timeFrom_<%= n %>"></td>
+        <td><input type="time" name="timeTo_<%= n %>"></td>
+        <td>
+          <select name="mode_<%= n %>">
+            <option value="fixed" selected>fest</option>
+            <option value="daily">tägl. Arbeitszeit</option>
+          </select>
+        </td>
+        <td><input name="hours_<%= n %>" size="4" inputmode="decimal" placeholder="h"></td>
+        <td><input type="color" name="color_<%= n %>" value="<%= c.color.toLowerCase() %>"></td>
+        <td><input type="color" name="textColor_<%= n %>" value="<%= c.textColor.toLowerCase() %>"></td>
+        <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>">Neu</span></td>
+        <td><input type="checkbox" name="active_<%= n %>" checked></td>
+      </tr>
     </tbody>
   </table>
   </div>

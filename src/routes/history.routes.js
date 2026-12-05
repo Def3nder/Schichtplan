@@ -6,6 +6,8 @@ import { isValidMonthKey } from '../domain/calendar.js';
 
 export const FIELD_LABELS = {
   shift: 'Dienst',
+  baumschulen: 'Baumschulenstraße',
+  night: 'Nacht',
   overtime: 'Mehrarbeit',
   paidOutHours: 'Ausgezahlt',
   weeklyHours: 'Wochenstunden',

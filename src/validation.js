@@ -47,6 +47,8 @@ const versionSchema = z.coerce.number('Version fehlt.').int('Version fehlt.').mi
 
 export const patchDaySchema = z.object({
   shift: shiftSchema,
+  baumschulen: shiftSchema,
+  night: shiftSchema,
   overtime: overtimeSchema.optional(),
   reason: reasonSchema,
   version: versionSchema,

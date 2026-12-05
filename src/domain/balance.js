@@ -5,6 +5,7 @@ import {
   WEEKDAY_SHORT, compareMonthKeys, isWeekend, isWorkday, monthDates, nextMonthKey, parseMonthKey, weekdayIndex,
 } from './calendar.js';
 import { holidayMap } from './holidays.js';
+import { EXTRA_FIELDS } from './shiftRows.js';
 
 export const hoursToMinutes = (h) => Math.round(Number(h || 0) * 60);
 /** Minuten -> Stunden, auf 2 Nachkommastellen gerundet (nur für Ausgabe). */
@@ -41,6 +42,8 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
   let planMin = 0;
   let overtimeMin = 0;
   const dayRows = [];
+  // 2. Arbeitsplatz: separat gezählt, fließt nicht in Soll/Plan/Saldo ein
+  const extras = Object.fromEntries(EXTRA_FIELDS.map((f) => [f, { count: 0, minutes: 0 }]));
 
   for (const date of monthDates(year, m)) {
     const entry = days[date] || {};
@@ -52,6 +55,15 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
     planMin += sMin;
     overtimeMin += oMin;
     const running = hasCarry ? carryInMinutes + planMin - workdays * dailyMinutes + overtimeMin : null;
+    const extraCodes = {};
+    for (const f of EXTRA_FIELDS) {
+      const code = entry[f] || null;
+      extraCodes[f] = code;
+      if (code) {
+        extras[f].count += 1;
+        extras[f].minutes += shiftMinutes(shiftCodes.get(code), dailyMinutes);
+      }
+    }
     dayRows.push({
       date,
       weekday: WEEKDAY_SHORT[weekdayIndex(date)],
@@ -62,6 +74,7 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
       shiftMinutes: sMin,
       overtimeMinutes: oMin,
       runningMinutes: running,
+      ...extraCodes,
     });
   }
 
@@ -81,6 +94,7 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
     paidOutMinutes: paidOutMin,
     carryInMinutes: hasCarry ? carryInMinutes : null,
     balanceMinutes: balanceMin,
+    extras,
     days: dayRows,
   };
 }
@@ -115,6 +129,8 @@ export function toApiResult(r) {
     paidOut: minutesToHours(r.paidOutMinutes),
     carryIn: minutesToHours(r.carryInMinutes),
     balance: minutesToHours(r.balanceMinutes),
+    extras: Object.fromEntries(Object.entries(r.extras || {})
+      .map(([f, v]) => [f, { count: v.count, hours: minutesToHours(v.minutes) }])),
     days: r.days.map((d) => ({
       date: d.date,
       weekday: d.weekday,
@@ -125,6 +141,7 @@ export function toApiResult(r) {
       shiftHours: minutesToHours(d.shiftMinutes),
       overtime: minutesToHours(d.overtimeMinutes),
       runningBalance: minutesToHours(d.runningMinutes),
+      ...Object.fromEntries(EXTRA_FIELDS.map((f) => [f, d[f] ?? null])),
     })),
   };
 }

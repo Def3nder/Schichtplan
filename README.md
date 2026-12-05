@@ -31,6 +31,18 @@ npm run dev                 # http://localhost:3000
 
 Jede Änderung wird mit Zeitpunkt, Person, alt → neu und optionalem Grund in `data/audit/<JJJJ-MM>.jsonl` protokolliert.
 
+## Zeilen im Monatsraster
+
+| Zeile | Kürzel (Standard) | Zählt für Saldo |
+|---|---|---|
+| Plan | F6 Früh, S6 Spät, U Urlaub, WF Wunschfrei, F Frei | ja |
+| Mehrarbeit | Stunden je Tag | ja |
+| Baumschulenstraße (2. Arbeitsplatz) | FKK, SKK, FDW, SDW, FDWM, SDWM | nein – eigene Summe (Anzahl Dienste, Stunden) |
+| Nacht (2. Arbeitsplatz) | NM, NDW, NKK, NS | nein – eigene Summe (Anzahl Dienste, Stunden) |
+
+Kürzel, Uhrzeiten, Stunden und Farben pflegt die PDL unter „Dienstkürzel“. Beim 2. Arbeitsplatz sind Stunden optional
+(leer = es wird nur die Anzahl gezählt). Neue Standardkürzel werden bei bestehenden Daten automatisch ergänzt.
+
 ## Berechnung
 
 ```

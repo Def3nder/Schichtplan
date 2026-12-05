@@ -1,19 +1,41 @@
 import path from 'node:path';
 import { readJson, writeJsonAtomic, withLock } from './fileStore.js';
+import { categoryOf } from '../domain/shiftRows.js';
+
+const c = (code, label, category, color, textColor, extra = {}) => ({
+  code, label, category, timeFrom: null, timeTo: null, hours: null, color, textColor, active: true, ...extra,
+});
 
 export const DEFAULT_SHIFT_CODES = [
-  { code: 'F6', label: 'Früh', timeFrom: '06:45', timeTo: '12:45', hours: 6, color: '#E2F0D9', textColor: '#00796B', active: true },
-  { code: 'S6', label: 'Spät', timeFrom: null, timeTo: null, hours: 6, color: '#DDEBF7', textColor: '#1F4E79', active: true },
-  { code: 'U', label: 'Urlaub', timeFrom: null, timeTo: null, hoursMode: 'daily', color: '#2E9E5B', textColor: '#FFFFFF', active: true },
-  { code: 'WF', label: 'Wunschfrei', timeFrom: null, timeTo: null, hours: 0, color: '#FFFF00', textColor: '#FF0000', active: true },
-];
+  // Planzeile (zählt für Soll/Plan/Saldo)
+  c('F6', 'Früh', 'shift', '#E2F0D9', '#00796B', { timeFrom: '06:45', timeTo: '12:45', hours: 6 }),
+  c('S6', 'Spät', 'shift', '#DDEBF7', '#1F4E79', { hours: 6 }),
+  c('U', 'Urlaub', 'shift', '#2E9E5B', '#FFFFFF', { hours: undefined, hoursMode: 'daily' }),
+  c('WF', 'Wunschfrei', 'shift', '#FFFF00', '#FF0000', { hours: 0 }),
+  c('F', 'Frei', 'shift', '#F2F2F2', '#595959', { hours: 0 }),
+  // 2. Arbeitsplatz: Baumschulenstraße
+  c('FKK', 'Früh Kupferkessel', 'baumschulen', '#FBE5D6', '#843C0C'),
+  c('SKK', 'Spät Kupferkessel', 'baumschulen', '#C55A11', '#FFFFFF'),
+  c('FDW', 'Früh Drachenwiese', 'baumschulen', '#E2EFDA', '#375623'),
+  c('SDW', 'Spät Drachenwiese', 'baumschulen', '#548235', '#FFFFFF'),
+  c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulen', '#EADCF4', '#5B2C83'),
+  c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulen', '#7030A0', '#FFFFFF'),
+  // 2. Arbeitsplatz: Nacht
+  c('NM', 'Nacht Motzener Straße', 'night', '#203864', '#FFFFFF'),
+  c('NDW', 'Nacht Drachenwiese', 'night', '#385723', '#FFFFFF'),
+  c('NKK', 'Nacht Kupferkessel', 'night', '#843C0C', '#FFFFFF'),
+  c('NS', 'Nacht Sterndamm', 'night', '#404040', '#FFD966'),
+].map((x) => JSON.parse(JSON.stringify(x))); // undefined-Felder entfernen
 
 export function createShiftCodesRepo(dataDir) {
   const file = path.join(dataDir, 'shiftCodes.json');
 
+  // Gespeicherte Kürzel + neu hinzugekommene Standardkürzel (Migration ohne Überschreiben).
   const list = async () => {
-    const codes = (await readJson(file, null)) ?? DEFAULT_SHIFT_CODES;
-    return codes.map((c) => ({ active: true, ...c }));
+    const stored = (await readJson(file, null)) ?? [];
+    const known = new Set(stored.map((x) => x.code));
+    const merged = [...stored, ...DEFAULT_SHIFT_CODES.filter((d) => !known.has(d.code))];
+    return merged.map((x) => ({ active: true, ...x, category: categoryOf(x) }));
   };
 
   return {
