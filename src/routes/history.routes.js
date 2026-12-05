@@ -7,8 +7,12 @@ import { isValidMonthKey } from '../domain/calendar.js';
 export const FIELD_LABELS = {
   shift: 'Dienst',
   baumschulen: 'Baumschulenstraße',
+  baumschulenHours: 'Std. Baumschulenstraße',
+  kreuzberg: 'Kreuzberg',
+  kreuzbergHours: 'Std. Kreuzberg',
   night: 'Nacht',
-  overtime: 'Mehrarbeit',
+  overtimeMinutes: 'Mehrarbeit',
+  overtime: 'Mehrarbeit (Std., alt)',
   paidOutHours: 'Ausgezahlt',
   weeklyHours: 'Wochenstunden',
   startBalance: 'Startwert Übertrag',

@@ -185,7 +185,8 @@ export function createUserService({ users, shiftCodes, audit, summary, bcryptCos
           if (old && r.isNew) throw badRequest(`Kürzel „${code}“ existiert bereits.`);
           const category = old ? categoryOf(old) : r.category;
           if (!SHIFT_FIELDS.includes(category)) throw badRequest(`Kürzel „${code}“: bitte eine Zeile wählen.`);
-          const hours = r.hours == null || r.hours === '' ? null : r.hours;
+          // 2. Arbeitsplatz: keine Stunden je Kürzel (Dienste werden gezählt, Stunden stehen in eigenen Zeilen)
+          const hours = category !== 'shift' || r.hours == null || r.hours === '' ? null : r.hours;
           if (r.hoursMode !== 'daily' && hours == null && category === 'shift') {
             throw badRequest(`Kürzel „${code}“: Stunden fehlen (Zeile „${ROW_LABELS.shift}“ zählt für den Saldo).`);
           }
@@ -195,7 +196,7 @@ export function createUserService({ users, shiftCodes, audit, summary, bcryptCos
             label,
             timeFrom: r.timeFrom || null,
             timeTo: r.timeTo || null,
-            ...(r.hoursMode === 'daily' ? { hoursMode: 'daily' } : { hours }),
+            ...(r.hoursMode === 'daily' && category === 'shift' ? { hoursMode: 'daily' } : { hours }),
             color: r.color.toUpperCase(),
             textColor: r.textColor.toUpperCase(),
             active: r.active !== false,

@@ -3,9 +3,12 @@ import { toApiResult, weeklyHoursForMonth } from '../domain/balance.js';
 import { monthKeyOfDate, parseIsoDate } from '../domain/calendar.js';
 import { badRequest, conflict } from './errors.js';
 import { startMonthOf } from './summary.service.js';
-import { ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
+import { MINUTE_FIELDS, NUMERIC_FIELDS, ROW_LABELS, SHIFT_FIELDS, categoryOf } from '../domain/shiftRows.js';
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+/** Minutenfelder als ganze Zahl, Stundenfelder auf 2 Nachkommastellen. */
+const norm = (f, v) => (MINUTE_FIELDS.includes(f) ? Math.round(Number(v || 0)) : round2(v));
+const pickNumeric = (v) => Object.fromEntries(NUMERIC_FIELDS.filter((f) => v[f] !== undefined).map((f) => [f, v[f]]));
 
 export function createPlanService({ plans, audit, shiftCodes, summary }) {
   function checkVersion(plan, version) {
@@ -46,7 +49,7 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
     const cur = plan.days[date] || {};
     const next = {};
     for (const f of SHIFT_FIELDS) next[f] = cur[f] || null;
-    next.overtime = round2(cur.overtime);
+    for (const f of NUMERIC_FIELDS) next[f] = norm(f, cur[f]);
     const entries = [];
     for (const f of SHIFT_FIELDS) {
       if (values[f] !== undefined && values[f] !== next[f]) {
@@ -54,14 +57,16 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
         next[f] = values[f];
       }
     }
-    if (values.overtime !== undefined && round2(values.overtime) !== next.overtime) {
-      entries.push({ ...base, field: 'overtime', date, old: next.overtime, new: round2(values.overtime) });
-      next.overtime = round2(values.overtime);
+    for (const f of NUMERIC_FIELDS) {
+      if (values[f] !== undefined && norm(f, values[f]) !== next[f]) {
+        entries.push({ ...base, field: f, date, old: next[f], new: norm(f, values[f]) });
+        next[f] = norm(f, values[f]);
+      }
     }
     // Leere Felder nicht speichern; Tag ohne Inhalt entfernen
     const compact = Object.fromEntries(Object.entries(next).filter(([, v]) => v));
     if (!Object.keys(compact).length) delete plan.days[date];
-    else plan.days[date] = { shift: next.shift, overtime: next.overtime, ...compact };
+    else plan.days[date] = compact;
     return entries;
   }
 
@@ -110,12 +115,12 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
   return {
     monthPayload,
 
-    async updateDay({ actor, target, month, date, overtime, reason, version, ...rest }) {
+    async updateDay({ actor, target, month, date, reason, version, ...rest }) {
       assertDateInMonth(date, month);
       const codes = await shiftCodes.map();
       const res = await commit(target, month, async (plan) => {
         checkVersion(plan, version);
-        const values = { ...validateDayCodes(plan, date, rest, codes), overtime };
+        const values = { ...pickNumeric(rest), ...validateDayCodes(plan, date, rest, codes) };
         return applyDay(plan, date, values, auditBase(actor, target, month, reason));
       });
       return { ...(await monthPayload(target, month)), changes: res.changes };
@@ -135,7 +140,8 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
 
     /**
      * Formular-Fallback: ganzer Monat auf einmal.
-     * days: { date: { shift, overtime } }, paidOutHours nur, wenn erlaubt (sonst undefined).
+     * days: { date: { shift, baumschulen, …, overtimeMinutes, baumschulenHours, … } },
+     * paidOutHours nur, wenn erlaubt (sonst undefined).
      */
     async updateMonth({ actor, target, month, days, paidOutHours, reason, version }) {
       for (const date of Object.keys(days)) assertDateInMonth(date, month);
@@ -145,7 +151,7 @@ export function createPlanService({ plans, audit, shiftCodes, summary }) {
         const base = auditBase(actor, target, month, reason);
         const entries = [];
         for (const [date, v] of Object.entries(days)) {
-          const values = { ...validateDayCodes(plan, date, v, codes), overtime: v.overtime };
+          const values = { ...pickNumeric(v), ...validateDayCodes(plan, date, v, codes) };
           entries.push(...applyDay(plan, date, values, base));
         }
         if (paidOutHours !== undefined && round2(paidOutHours) !== round2(plan.paidOutHours)) {

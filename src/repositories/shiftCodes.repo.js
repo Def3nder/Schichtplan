@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readJson, writeJsonAtomic, withLock } from './fileStore.js';
-import { categoryOf } from '../domain/shiftRows.js';
+import { CODE_RENAMES, categoryOf } from '../domain/shiftRows.js';
 
 const c = (code, label, category, color, textColor, extra = {}) => ({
   code, label, category, timeFrom: null, timeTo: null, hours: null, color, textColor, active: true, ...extra,
@@ -20,11 +20,14 @@ export const DEFAULT_SHIFT_CODES = [
   c('SDW', 'Spät Drachenwiese', 'baumschulen', '#548235', '#FFFFFF'),
   c('FDWM', 'Früh Drachenwiese, Medikamentengabe', 'baumschulen', '#EADCF4', '#5B2C83'),
   c('SDWM', 'Spät Drachenwiese, Medikamentengabe', 'baumschulen', '#7030A0', '#FFFFFF'),
+  // 2. Arbeitsplatz: Kreuzberg
+  c('FMM', 'Früh Motzener, Medikamentengabe', 'kreuzberg', '#FFF2CC', '#7F6000'),
+  c('SMM', 'Spät Motzener, Medikamentengabe', 'kreuzberg', '#BF9000', '#FFFFFF'),
   // 2. Arbeitsplatz: Nacht
   c('NM', 'Nacht Motzener Straße', 'night', '#203864', '#FFFFFF'),
   c('NDW', 'Nacht Drachenwiese', 'night', '#385723', '#FFFFFF'),
   c('NKK', 'Nacht Kupferkessel', 'night', '#843C0C', '#FFFFFF'),
-  c('NS', 'Nacht Sterndamm', 'night', '#404040', '#FFD966'),
+  c('NST', 'Nacht Sterndamm', 'night', '#404040', '#FFD966'),
 ].map((x) => JSON.parse(JSON.stringify(x))); // undefined-Felder entfernen
 
 export function createShiftCodesRepo(dataDir) {
@@ -32,7 +35,11 @@ export function createShiftCodesRepo(dataDir) {
 
   // Gespeicherte Kürzel + neu hinzugekommene Standardkürzel (Migration ohne Überschreiben).
   const list = async () => {
-    const stored = (await readJson(file, null)) ?? [];
+    const raw = (await readJson(file, null)) ?? [];
+    const rawCodes = new Set(raw.map((x) => x.code));
+    // Umbenennungen (z. B. NS -> NST), sofern das neue Kürzel noch nicht existiert
+    const stored = raw.map((x) => (CODE_RENAMES[x.code] && !rawCodes.has(CODE_RENAMES[x.code])
+      ? { ...x, code: CODE_RENAMES[x.code] } : x));
     const known = new Set(stored.map((x) => x.code));
     const merged = [...stored, ...DEFAULT_SHIFT_CODES.filter((d) => !known.has(d.code))];
     return merged.map((x) => ({ active: true, ...x, category: categoryOf(x) }));

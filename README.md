@@ -33,21 +33,25 @@ Jede Änderung wird mit Zeitpunkt, Person, alt → neu und optionalem Grund in `
 
 ## Zeilen im Monatsraster
 
-| Zeile | Kürzel (Standard) | Zählt für Saldo |
+| Zeile | Eingabe | Zählt für Saldo |
 |---|---|---|
 | Plan | F6 Früh, S6 Spät, U Urlaub, WF Wunschfrei, F Frei | ja |
-| Mehrarbeit | Stunden je Tag | ja |
-| Baumschulenstraße (2. Arbeitsplatz) | FKK, SKK, FDW, SDW, FDWM, SDWM | nein – eigene Summe (Anzahl Dienste, Stunden) |
-| Nacht (2. Arbeitsplatz) | NM, NDW, NKK, NS | nein – eigene Summe (Anzahl Dienste, Stunden) |
+| Mehrarbeit | ganze Minuten je Tag (z. B. 30) – Summe in Stunden | ja |
+| Baumschulenstraße | FKK, SKK, FDW, SDW, FDWM, SDWM | nein – Anzahl Dienste |
+| ↳ Stunden | Stunden je Tag (z. B. 6,5) | nein – eigene Summe |
+| Kreuzberg | FMM, SMM | nein – Anzahl Dienste |
+| ↳ Stunden | Stunden je Tag | nein – eigene Summe |
+| Nacht | NM, NDW, NKK, NST | nein – Anzahl Nächte |
 
-Kürzel, Uhrzeiten, Stunden und Farben pflegt die PDL unter „Dienstkürzel“. Beim 2. Arbeitsplatz sind Stunden optional
-(leer = es wird nur die Anzahl gezählt). Neue Standardkürzel werden bei bestehenden Daten automatisch ergänzt.
+Baumschulenstraße, Kreuzberg und Nacht sind der 2. Arbeitsplatz und werden separat zusammengezählt.
+Kürzel, Uhrzeiten und Farben pflegt die PDL unter „Dienstkürzel“. Neue Standardkürzel werden bei bestehenden
+Daten automatisch ergänzt; ältere Daten (Mehrarbeit in Stunden, Kürzel NS) werden beim Lesen umgerechnet.
 
 ## Berechnung
 
 ```
 Soll       = Arbeitstage (Mo–Fr ohne Berliner Feiertage) × Wochenstunden / 5
-Plan       = Σ Stunden der Dienstkürzel (U = tägliche Arbeitszeit, WF = 0)
+Plan       = Σ Stunden der Dienstkürzel der Planzeile (U = tägliche Arbeitszeit, WF/F = 0)
 Saldo      = Übertrag + (Plan − Soll) + Mehrarbeit − Ausgezahlt
 Übertrag   = Saldo des Vormonats (bzw. Startwert im Startmonat), auch über den Jahreswechsel
 ```

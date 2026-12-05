@@ -7,8 +7,9 @@
 <div class="page-head"><h1>Dienstkürzel</h1>
   <p class="muted">Kürzel können nicht gelöscht, nur deaktiviert werden – bestehende Pläne rechnen weiter mit ihnen.
   „Tägl. Arbeitszeit“ zählt die Wochenstunden / 5 des jeweiligen Mitarbeiters (z. B. Urlaub).
-  Nur die Zeile <strong>Plan</strong> zählt für Soll und Saldo; Baumschulenstraße und Nacht (2. Arbeitsplatz)
-  werden separat gezählt – dort sind Stunden optional.</p>
+  Nur die Zeile <strong>Plan</strong> zählt für Soll und Saldo. Beim 2. Arbeitsplatz (Baumschulenstraße, Kreuzberg, Nacht)
+  werden die Dienste bzw. Nächte gezählt; Stunden für Baumschulenstraße und Kreuzberg stehen in eigenen Zeilen im Plan.
+  Für ein neues Kürzel des 2. Arbeitsplatzes bleibt das Stundenfeld leer.</p>
 </div>
 <form method="post" action="/admin/shift-codes">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -25,13 +26,17 @@
             <td><input name="label_<%= i %>" value="<%= c.label %>" maxlength="60" size="22"></td>
             <td><input type="time" name="timeFrom_<%= i %>" value="<%= c.timeFrom || '' %>"></td>
             <td><input type="time" name="timeTo_<%= i %>" value="<%= c.timeTo || '' %>"></td>
-            <td>
-              <select name="mode_<%= i %>">
-                <option value="fixed"<%= c.hoursMode !== 'daily' ? ' selected' : '' %>>fest</option>
-                <option value="daily"<%= c.hoursMode === 'daily' ? ' selected' : '' %>>tägl. Arbeitszeit</option>
-              </select>
-            </td>
-            <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' || c.hours == null ? '' : (fmtInput(c.hours) || '0') %>" size="4" inputmode="decimal" placeholder="<%= row.countsToBalance ? 'h' : 'optional' %>"></td>
+            <% if (row.countsToBalance) { %>
+              <td>
+                <select name="mode_<%= i %>">
+                  <option value="fixed"<%= c.hoursMode !== 'daily' ? ' selected' : '' %>>fest</option>
+                  <option value="daily"<%= c.hoursMode === 'daily' ? ' selected' : '' %>>tägl. Arbeitszeit</option>
+                </select>
+              </td>
+              <td><input name="hours_<%= i %>" value="<%= c.hoursMode === 'daily' || c.hours == null ? '' : (fmtInput(c.hours) || '0') %>" size="4" inputmode="decimal" placeholder="h"></td>
+            <% } else { %>
+              <td colspan="2" class="muted small"><%= row.field === 'night' ? 'Nächte werden gezählt' : 'Stunden in eigener Zeile' %></td>
+            <% } %>
             <td><input type="color" name="color_<%= i %>" value="<%= c.color.toLowerCase() %>"></td>
             <td><input type="color" name="textColor_<%= i %>" value="<%= c.textColor.toLowerCase() %>"></td>
             <td><span class="chip" style="background-color:<%= c.color %>;color:<%= c.textColor %>"><%= c.code %></span></td>

@@ -10,5 +10,5 @@
 <%- include('partials/plan-toolbar', { view: 'month', year: year, month: month }) %>
 <%- include('partials/month-grid', { data: data, returnTo: 'month' }) %>
 <%- include('partials/legend') %>
-<p class="hint no-print">Änderungen werden sofort gespeichert. Mehrarbeit in Stunden mit Komma (z. B. 1,5); Schritte von 0,25 h.</p>
+<p class="hint no-print">Änderungen werden sofort gespeichert. Mehrarbeit in ganzen Minuten (z. B. 30 oder 90); die Summe wird in Stunden umgerechnet. Stunden für Baumschulenstraße/Kreuzberg mit Komma (z. B. 6,5).</p>
 <%- include('partials/foot', { scripts: ['/static/js/plan-grid.js'] }) %>

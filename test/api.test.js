@@ -121,13 +121,14 @@ describe('Planänderungen', () => {
     assert.equal(res.body.version, 1);
     assert.equal(res.body.plan, 6);
     assert.equal(res.body.carryIn, 10);
-    res = await patchDay(agent, anna.id, '2026-09-10', { shift: 'F6', overtime: '1,5', version: 1, reason: 'Tausch mit Kollegin' });
+    res = await patchDay(agent, anna.id, '2026-09-10', { shift: 'F6', overtimeMinutes: '90', version: 1, reason: 'Tausch mit Kollegin' });
     assert.equal(res.status, 200);
     assert.equal(res.body.version, 2);
     assert.equal(res.body.overtime, 1.5);
     const day = res.body.days.find((d) => d.date === '2026-09-10');
     assert.equal(day.shift, 'F6');
     assert.equal(day.overtime, 1.5);
+    assert.equal(day.overtimeMinutes, 90);
 
     const audit = await ctx.repos.audit.query({ targetUserId: anna.id, month: '2026-09' });
     const shiftChange = audit.find((e) => e.field === 'shift' && e.old === 'S6');
@@ -136,8 +137,8 @@ describe('Planänderungen', () => {
     assert.equal(shiftChange.actorId, anna.id);
     assert.equal(shiftChange.reason, 'Tausch mit Kollegin');
     assert.equal(shiftChange.date, '2026-09-10');
-    const ot = audit.find((e) => e.field === 'overtime');
-    assert.deepEqual([ot.old, ot.new], [0, 1.5]);
+    const ot = audit.find((e) => e.field === 'overtimeMinutes');
+    assert.deepEqual([ot.old, ot.new], [0, 90]);
 
     const hist = await agent.get(`/history/${anna.id}`);
     assert.equal(hist.status, 200);
@@ -156,9 +157,11 @@ describe('Planänderungen', () => {
     const agent = await login('anna');
     const { version } = (await agent.get(`/api/plan/${anna.id}/2026/09`)).body;
     assert.equal((await patchDay(agent, anna.id, '2026-09-11', { shift: 'XX', version })).status, 400);
-    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: '0,3', version })).status, 400);
-    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: 25, version })).status, 400);
-    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtime: 'abc', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtimeMinutes: '30,5', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtimeMinutes: 1441, version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { overtimeMinutes: 'abc', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { baumschulenHours: '0,3', version })).status, 400);
+    assert.equal((await patchDay(agent, anna.id, '2026-09-11', { kreuzbergHours: 25, version })).status, 400);
     assert.equal((await patchDay(agent, anna.id, '2026-10-01', { shift: 'F6', version })).status, 400);
     assert.equal((await patchDay(agent, anna.id, '2026-09-31', { shift: 'F6', version })).status, 400);
   });
@@ -263,23 +266,41 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     let res = await patchDay(agent, ben.id, '2026-09-21', { baumschulen: 'FKK', version: before.version });
     assert.equal(res.status, 200);
-    res = await patchDay(agent, ben.id, '2026-09-21', { night: 'NS', version: res.body.version, reason: 'Vertretung' });
+    res = await patchDay(agent, ben.id, '2026-09-21', { night: 'NST', version: res.body.version, reason: 'Vertretung' });
     assert.equal(res.status, 200);
     res = await patchDay(agent, ben.id, '2026-09-22', { baumschulen: 'SDWM', version: res.body.version });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.extras.baumschulen, { count: 2, hours: 0 });
-    assert.deepEqual(res.body.extras.night, { count: 1, hours: 0 });
+    assert.deepEqual(res.body.extras.baumschulen, { count: 2 });
+    assert.deepEqual(res.body.extras.night, { count: 1 });
     assert.equal(res.body.plan, before.plan);
     assert.equal(res.body.balance, before.balance);
     const day = res.body.days.find((d) => d.date === '2026-09-21');
     assert.equal(day.baumschulen, 'FKK');
-    assert.equal(day.night, 'NS');
+    assert.equal(day.night, 'NST');
 
     const audit = await ctx.repos.audit.query({ targetUserId: ben.id, field: 'night' });
-    assert.equal(audit[0].new, 'NS');
+    assert.equal(audit[0].new, 'NST');
     assert.equal(audit[0].reason, 'Vertretung');
     const hist = await agent.get(`/history/${ben.id}?field=baumschulen`);
     assert.match(hist.text, /FKK/);
+  });
+
+  test('Stundenzeilen und Kreuzberg: separat summiert, ohne Einfluss auf den Saldo', async () => {
+    const agent = await login('ben');
+    const before = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
+    let res = await patchDay(agent, ben.id, '2026-09-07', { baumschulenHours: '6,5', version: before.version });
+    assert.equal(res.status, 200);
+    res = await patchDay(agent, ben.id, '2026-09-08', { kreuzberg: 'FMM', kreuzbergHours: '4,25', version: res.body.version });
+    assert.equal(res.status, 200);
+    res = await patchDay(agent, ben.id, '2026-09-09', { kreuzberg: 'SMM', baumschulenHours: 2, version: res.body.version });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.extras.baumschulenHours, { hours: 8.5 });
+    assert.deepEqual(res.body.extras.kreuzbergHours, { hours: 4.25 });
+    assert.deepEqual(res.body.extras.kreuzberg, { count: 2 });
+    assert.equal(res.body.plan, before.plan);
+    assert.equal(res.body.balance, before.balance);
+    const audit = await ctx.repos.audit.query({ targetUserId: ben.id, field: 'kreuzbergHours' });
+    assert.deepEqual([audit[0].old, audit[0].new], [0, 4.25]);
   });
 
   test('Kürzel nur in der eigenen Zeile erlaubt (400)', async () => {
@@ -288,6 +309,8 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { baumschulen: 'F6', version })).status, 400);
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { night: 'FKK', version })).status, 400);
     assert.equal((await patchDay(agent, ben.id, '2026-09-23', { shift: 'NM', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { kreuzberg: 'FKK', version })).status, 400);
+    assert.equal((await patchDay(agent, ben.id, '2026-09-23', { night: 'NS', version })).status, 400); // umbenannt in NST
   });
 
   test('„F“ (frei) ist in der Planzeile wählbar und zählt 0 Stunden', async () => {
@@ -303,14 +326,31 @@ describe('2. Arbeitsplatz (Baumschulenstraße, Nacht) und Frei', () => {
     const agent = await login('ben');
     const { version } = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     const res = await agent.post(`/plan/${ben.id}/2026/09`).type('form')
-      .send({ _csrf: agent.csrf, version, 'baumschulen_2026-09-25': 'FDW', 'night_2026-09-25': 'NKK' });
+      .send({
+        _csrf: agent.csrf, version, 'baumschulen_2026-09-25': 'FDW', 'night_2026-09-25': 'NKK',
+        'kreuzberg_2026-09-25': 'SMM', 'kreuzbergHours_2026-09-25': '3,5', 'ot_2026-09-25': '45',
+      });
     assert.equal(res.status, 302);
     const after = (await agent.get(`/api/plan/${ben.id}/2026/09`)).body;
     const day = after.days.find((d) => d.date === '2026-09-25');
-    assert.deepEqual([day.baumschulen, day.night], ['FDW', 'NKK']);
+    assert.deepEqual([day.baumschulen, day.night, day.kreuzberg, day.kreuzbergHours, day.overtimeMinutes], ['FDW', 'NKK', 'SMM', 3.5, 45]);
     const page = await agent.get(`/plan/${ben.id}/2026/09`);
     assert.match(page.text, /Baumschulenstraße/);
     assert.match(page.text, /name="night_2026-09-25"/);
+  });
+});
+
+describe('Datenmigration', () => {
+  test('alte Mehrarbeit in Stunden -> Minuten, Kürzel NS -> NST', async () => {
+    const file = path.join(dataDir, 'plans', anna.id, '2025-01.json');
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, JSON.stringify({
+      userId: anna.id, month: '2025-01', version: 3, paidOutHours: 0,
+      days: { '2025-01-02': { shift: 'F6', night: 'NS', overtime: 1.5 }, '2025-01-03': { shift: 'F6', overtime: 0 } },
+    }));
+    const plan = await ctx.repos.plans.get(anna.id, '2025-01');
+    assert.deepEqual(plan.days['2025-01-02'], { shift: 'F6', night: 'NST', overtimeMinutes: 90 });
+    assert.deepEqual(plan.days['2025-01-03'], { shift: 'F6' });
   });
 });
 

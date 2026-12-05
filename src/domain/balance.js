@@ -5,7 +5,7 @@ import {
   WEEKDAY_SHORT, compareMonthKeys, isWeekend, isWorkday, monthDates, nextMonthKey, parseMonthKey, weekdayIndex,
 } from './calendar.js';
 import { holidayMap } from './holidays.js';
-import { EXTRA_FIELDS } from './shiftRows.js';
+import { EXTRA_FIELDS, HOUR_FIELDS } from './shiftRows.js';
 
 export const hoursToMinutes = (h) => Math.round(Number(h || 0) * 60);
 /** Minuten -> Stunden, auf 2 Nachkommastellen gerundet (nur für Ausgabe). */
@@ -29,7 +29,7 @@ export function shiftMinutes(codeDef, dailyMinutes) {
  * @param {string} p.month           "YYYY-MM"
  * @param {number} p.dailyMinutes    tägliche Arbeitszeit in Minuten
  * @param {Map<string,object>} p.shiftCodes  code -> Definition
- * @param {object} p.days            { "YYYY-MM-DD": { shift, overtime } }
+ * @param {object} p.days            { "YYYY-MM-DD": { shift, overtimeMinutes, … } }
  * @param {number} [p.paidOutHours]
  * @param {number|null} p.carryInMinutes  Übertrag; null = Monat liegt vor dem Startmonat (kein Saldo)
  */
@@ -42,27 +42,34 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
   let planMin = 0;
   let overtimeMin = 0;
   const dayRows = [];
-  // 2. Arbeitsplatz: separat gezählt, fließt nicht in Soll/Plan/Saldo ein
-  const extras = Object.fromEntries(EXTRA_FIELDS.map((f) => [f, { count: 0, minutes: 0 }]));
+  // 2. Arbeitsplatz: separat gezählt, fließt nicht in Soll/Plan/Saldo ein.
+  // Kürzelzeilen -> Anzahl Dienste/Nächte, Stundenzeilen -> Summe der eingetragenen Stunden.
+  const extras = {
+    ...Object.fromEntries(EXTRA_FIELDS.map((f) => [f, { count: 0 }])),
+    ...Object.fromEntries(HOUR_FIELDS.map((f) => [f, { minutes: 0 }])),
+  };
 
   for (const date of monthDates(year, m)) {
     const entry = days[date] || {};
     const shift = entry.shift || null;
     const sMin = shift ? shiftMinutes(shiftCodes.get(shift), dailyMinutes) : 0;
-    const oMin = hoursToMinutes(entry.overtime);
+    // Mehrarbeit in ganzen Minuten (ältere Daten: "overtime" in Stunden)
+    const oMin = entry.overtimeMinutes != null ? Math.round(Number(entry.overtimeMinutes) || 0) : hoursToMinutes(entry.overtime);
     const workday = isWorkday(date, holidays);
     if (workday) workdays++;
     planMin += sMin;
     overtimeMin += oMin;
     const running = hasCarry ? carryInMinutes + planMin - workdays * dailyMinutes + overtimeMin : null;
-    const extraCodes = {};
+    const extraValues = {};
     for (const f of EXTRA_FIELDS) {
       const code = entry[f] || null;
-      extraCodes[f] = code;
-      if (code) {
-        extras[f].count += 1;
-        extras[f].minutes += shiftMinutes(shiftCodes.get(code), dailyMinutes);
-      }
+      extraValues[f] = code;
+      if (code) extras[f].count += 1;
+    }
+    for (const f of HOUR_FIELDS) {
+      const min = hoursToMinutes(entry[f]);
+      extraValues[f] = min; // Minuten
+      extras[f].minutes += min;
     }
     dayRows.push({
       date,
@@ -74,7 +81,7 @@ export function computeMonth({ month, dailyMinutes, shiftCodes, days = {}, paidO
       shiftMinutes: sMin,
       overtimeMinutes: oMin,
       runningMinutes: running,
-      ...extraCodes,
+      ...extraValues,
     });
   }
 
@@ -126,11 +133,12 @@ export function toApiResult(r) {
     plan: minutesToHours(r.planMinutes),
     planMinusSoll: minutesToHours(r.planMinusSollMinutes),
     overtime: minutesToHours(r.overtimeMinutes),
+    overtimeMinutes: r.overtimeMinutes,
     paidOut: minutesToHours(r.paidOutMinutes),
     carryIn: minutesToHours(r.carryInMinutes),
     balance: minutesToHours(r.balanceMinutes),
     extras: Object.fromEntries(Object.entries(r.extras || {})
-      .map(([f, v]) => [f, { count: v.count, hours: minutesToHours(v.minutes) }])),
+      .map(([f, v]) => [f, 'minutes' in v ? { hours: minutesToHours(v.minutes) } : { count: v.count }])),
     days: r.days.map((d) => ({
       date: d.date,
       weekday: d.weekday,
@@ -140,8 +148,10 @@ export function toApiResult(r) {
       shift: d.shift,
       shiftHours: minutesToHours(d.shiftMinutes),
       overtime: minutesToHours(d.overtimeMinutes),
+      overtimeMinutes: d.overtimeMinutes,
       runningBalance: minutesToHours(d.runningMinutes),
       ...Object.fromEntries(EXTRA_FIELDS.map((f) => [f, d[f] ?? null])),
+      ...Object.fromEntries(HOUR_FIELDS.map((f) => [f, minutesToHours(d[f] ?? 0)])),
     })),
   };
 }

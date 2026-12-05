@@ -4,9 +4,9 @@ import { requireAuth } from '../middleware/auth.js';
 import { isPdl, requireRole, requireSelfOrPdl } from '../middleware/roles.js';
 import { monthDates, nextMonthKey, prevMonthKey, parseMonthKey, toMonthKey } from '../domain/calendar.js';
 import { toApiResult, weeklyHoursForMonth } from '../domain/balance.js';
-import { hoursSchema, overtimeSchema, parseOrThrow } from '../validation.js';
+import { dayHoursSchema, hoursSchema, overtimeMinutesSchema, parseOrThrow } from '../validation.js';
 import { z } from 'zod';
-import { SHIFT_FIELDS } from '../domain/shiftRows.js';
+import { HOUR_ROWS, SHIFT_FIELDS } from '../domain/shiftRows.js';
 import { monthFromParams, parseYear, currentYearMonth, parseMonth } from './params.js';
 
 const monthUrl = (userId, key) => {
@@ -72,7 +72,10 @@ export default function planRoutes(ctx) {
         for (const f of SHIFT_FIELDS) {
           if (`${f}_${date}` in req.body) v[f] = String(req.body[`${f}_${date}`]).trim() || null;
         }
-        if (`ot_${date}` in req.body) v.overtime = parseOrThrow(overtimeSchema, req.body[`ot_${date}`]);
+        if (`ot_${date}` in req.body) v.overtimeMinutes = parseOrThrow(overtimeMinutesSchema, req.body[`ot_${date}`]);
+        for (const r of HOUR_ROWS) {
+          if (`${r.field}_${date}` in req.body) v[r.field] = parseOrThrow(dayHoursSchema(r.fullLabel), req.body[`${r.field}_${date}`]);
+        }
         if (Object.keys(v).length) days[date] = v;
       }
       const paidOutHours = isPdl(req.user) && 'paidOutHours' in req.body

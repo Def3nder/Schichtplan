@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { readJson, writeJsonAtomic, withLock } from './fileStore.js';
+import { CODE_RENAMES, SHIFT_FIELDS } from '../domain/shiftRows.js';
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 const MONTH = /^\d{4}-\d{2}$/;
@@ -14,9 +15,27 @@ export function createPlansRepo(dataDir) {
     userId, month, days: {}, paidOutHours: 0, version: 0, updatedAt: null, updatedBy: null,
   });
 
+  /**
+   * Ältere Daten angleichen: Mehrarbeit "overtime" in Stunden -> "overtimeMinutes" (ganze Minuten),
+   * umbenannte Kürzel (z. B. NS -> NST).
+   */
+  function migrateDays(days = {}) {
+    for (const day of Object.values(days)) {
+      for (const f of SHIFT_FIELDS) {
+        if (day && CODE_RENAMES[day[f]]) day[f] = CODE_RENAMES[day[f]];
+      }
+      if (day && 'overtime' in day) {
+        if (day.overtimeMinutes == null && day.overtime) day.overtimeMinutes = Math.round(Number(day.overtime) * 60);
+        delete day.overtime;
+      }
+    }
+    return days;
+  }
+
   async function get(userId, month) {
     const plan = await readJson(fileFor(userId, month), null);
-    return plan ? { ...emptyPlan(userId, month), ...plan } : emptyPlan(userId, month);
+    if (!plan) return emptyPlan(userId, month);
+    return { ...emptyPlan(userId, month), ...plan, days: migrateDays(plan.days) };
   }
 
   return {

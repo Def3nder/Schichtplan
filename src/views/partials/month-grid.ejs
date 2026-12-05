@@ -80,18 +80,18 @@
             <td class="c-restlabel">Plan − Soll</td>
           </tr>
           <tr class="row-ot">
-            <th class="c-name sticky-1" scope="row">Mehrarbeit</th>
+            <th class="c-name sticky-1" scope="row">Mehrarbeit (Min.)</th>
             <td class="c-hours sticky-2"><span class="lbl">Übertrag</span><span class="val<%= neg(data.carryIn) %>" data-f="carryIn"><%= fmtH(data.carryIn) %></span></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><td class="day missing"></td><% continue; } %>
               <td class="day cell-ot<%= d.isWeekend ? ' weekend' : '' %><%= d.holiday ? ' holiday' : '' %>">
-                <input name="ot_<%= d.date %>" class="ot-input" data-date="<%= d.date %>" inputmode="decimal"
-                       autocomplete="off" value="<%= fmtInput(d.overtime) %>" aria-label="Mehrarbeit <%= fmtDate(d.date) %> in Stunden">
-                <span class="print-only print-val"><%= fmtInput(d.overtime) %></span>
+                <input name="ot_<%= d.date %>" class="ot-input" data-field="overtimeMinutes" data-date="<%= d.date %>" inputmode="numeric"
+                       autocomplete="off" value="<%= d.overtimeMinutes || '' %>" aria-label="Mehrarbeit <%= fmtDate(d.date) %> in Minuten">
+                <span class="print-only print-val"><%= d.overtimeMinutes || '' %></span>
               </td>
             <% } %>
             <td class="c-rest" data-f="overtime"><%= fmtH(data.overtime) %></td>
-            <td class="c-restlabel">Mehrarbeit</td>
+            <td class="c-restlabel">Mehrarbeit (Std.)</td>
           </tr>
           <tr class="row-balance">
             <th class="c-name sticky-1" scope="row"><%= fmtH(data.weeklyHours) %> Std. pro Woche</th>
@@ -104,16 +104,30 @@
             <td class="c-rest saldo<%= neg(data.balance) %>" data-f="balance"><%= fmtH(data.balance) %></td>
             <td class="c-restlabel">Saldo → Folgemonat</td>
           </tr>
-          <% EXTRA_ROWS.forEach(function (row, ri) { const ex = data.extras[row.field] || { count: 0, hours: 0 }; %>
-          <tr class="row-extra<%= ri === 0 ? ' extra-first' : '' %>" data-row="<%= row.field %>">
+          <% EXTRA_LAYOUT.forEach(function (row, ri) { const ex = data.extras[row.field] || {}; %>
+          <tr class="row-extra row-extra-<%= row.type %><%= ri === 0 ? ' extra-first' : '' %><%= row.type === 'code' && ri > 0 ? ' site-start' : '' %>" data-row="<%= row.field %>">
             <th class="c-name sticky-1" scope="row"><%= row.label %></th>
-            <td class="c-hours sticky-2"><span class="lbl">Dienste</span><span class="val" data-f="extra-<%= row.field %>-count"><%= ex.count %></span></td>
+            <td class="c-hours sticky-2"></td>
             <% for (let i = 0; i < 31; i++) { const d = data.days[i]; %>
               <% if (!d) { %><td class="day missing"></td><% continue; } %>
-              <%- codeCell(d, row.field, row.label) %>
+              <% if (row.type === 'code') { %>
+                <%- codeCell(d, row.field, row.label) %>
+              <% } else { %>
+                <td class="day cell-ot cell-hours<%= dayClass(d) %>">
+                  <input name="<%= row.field %>_<%= d.date %>" class="ot-input" data-field="<%= row.field %>" data-date="<%= d.date %>"
+                         inputmode="decimal" autocomplete="off" value="<%= fmtInput(d[row.field]) %>"
+                         aria-label="<%= row.fullLabel %> <%= fmtDate(d.date) %>">
+                  <span class="print-only print-val"><%= fmtInput(d[row.field]) %></span>
+                </td>
+              <% } %>
             <% } %>
-            <td class="c-rest" data-f="extra-<%= row.field %>-hours"><%= fmtH(ex.hours) %></td>
-            <td class="c-restlabel">Std. <%= row.short %></td>
+            <% if (row.type === 'code') { %>
+              <td class="c-rest" data-f="extra-<%= row.field %>-count"><%= ex.count || 0 %></td>
+              <td class="c-restlabel"><%= row.countLabel %></td>
+            <% } else { %>
+              <td class="c-rest" data-f="extra-<%= row.field %>-hours"><%= fmtH(ex.hours || 0) %></td>
+              <td class="c-restlabel"><%= row.short %></td>
+            <% } %>
           </tr>
           <% }) %>
         </tbody>

@@ -73,7 +73,7 @@ async function main() {
       plan.forEach((code, i) => {
         if (code !== '-') days[`2026-09-${String(i + 1).padStart(2, '0')}`] = { shift: code };
       });
-      days['2026-09-10'] = { ...days['2026-09-10'], overtime: 1.5 };
+      days['2026-09-10'] = { ...days['2026-09-10'], overtimeMinutes: 90 };
       await services.plan.updateMonth({
         actor: admin, target: user, month: '2026-09', days, paidOutHours: 1, reason: 'Demo-Daten', version: 0,
       });

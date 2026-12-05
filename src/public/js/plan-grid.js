@@ -26,6 +26,23 @@
     return Number(s.replace(',', '.'));
   }
 
+  /** Mehrarbeit in ganzen Minuten, sonstige Zahlenfelder in Stunden. */
+  function isMinuteField(field) { return field === 'overtimeMinutes'; }
+  function fmtField(field, v) {
+    if (isMinuteField(field)) return v ? String(Math.round(v)) : '';
+    return fmtInput(v);
+  }
+  function validateField(field, v) {
+    if (isMinuteField(field)) {
+      if (isNaN(v) || v < 0 || v > 1440 || Math.round(v) !== v) return 'Mehrarbeit: ganze Minuten zwischen 0 und 1440 (z. B. 30).';
+      return null;
+    }
+    if (isNaN(v) || v < 0 || v > 24 || Math.abs(v * 4 - Math.round(v * 4)) > 1e-9) {
+      return 'Stunden: Zahl zwischen 0 und 24, in Schritten von 0,25 (z. B. 6,5).';
+    }
+    return null;
+  }
+
   function showStatus(kind, text, action) {
     if (!statusEl) return;
     clearTimeout(statusTimer);
@@ -109,13 +126,13 @@
         }
         sel.dataset.prev = value;
       });
-      var ot = grid.querySelector('.ot-input[data-date="' + day.date + '"]');
-      if (ot) {
-        if (document.activeElement !== ot) ot.value = fmtInput(day.overtime);
-        ot.dataset.prev = fmtInput(day.overtime);
-        var pv = ot.parentNode.querySelector('.print-val');
-        if (pv) pv.textContent = fmtInput(day.overtime);
-      }
+      grid.querySelectorAll('.ot-input[data-date="' + day.date + '"]').forEach(function (inp) {
+        var shown = fmtField(inp.dataset.field, day[inp.dataset.field]);
+        if (document.activeElement !== inp) inp.value = shown;
+        inp.dataset.prev = shown;
+        var pv = inp.parentNode.querySelector('.print-val');
+        if (pv) pv.textContent = shown;
+      });
     });
     var paid = grid.querySelector('.paid-out-input');
     if (paid) {
@@ -194,15 +211,19 @@
         styleSelect(el);
       });
     } else if (el.classList.contains('ot-input')) {
+      var field = el.dataset.field;
       var prevOt = el.dataset.prev || '';
       var v = parseDecimal(el.value);
-      if (isNaN(v) || v < 0 || v > 24 || Math.abs(v * 4 - Math.round(v * 4)) > 1e-9) {
+      var problem = validateField(field, v);
+      if (problem) {
         el.closest('td').classList.add('error-cell');
-        showStatus('err', 'Mehrarbeit: Zahl zwischen 0 und 24, in Schritten von 0,25 (z. B. 1,5).');
+        showStatus('err', problem);
         el.value = prevOt;
         return;
       }
-      save(grid, el, 'PATCH', apiUrl(grid, '/days/' + el.dataset.date), { overtime: v }, function () { el.value = prevOt; });
+      var payload = {};
+      payload[field] = v;
+      save(grid, el, 'PATCH', apiUrl(grid, '/days/' + el.dataset.date), payload, function () { el.value = prevOt; });
     } else if (el.classList.contains('paid-out-input')) {
       var prevPaid = el.dataset.prev || '';
       var p = parseDecimal(el.value);

@@ -7,7 +7,8 @@ import {
 const SHIFT_CODES = new Map([
   ['F', { code: 'F', hours: 0 }],
   ['FKK', { code: 'FKK', category: 'baumschulen', hours: 6.5 }],
-  ['NS', { code: 'NS', category: 'night', hours: null }],
+  ['NST', { code: 'NST', category: 'night', hours: null }],
+  ['FMM', { code: 'FMM', category: 'kreuzberg', hours: null }],
   ['F6', { code: 'F6', hours: 6 }],
   ['S6', { code: 'S6', hours: 6 }],
   ['U', { code: 'U', hoursMode: 'daily' }],
@@ -156,14 +157,34 @@ test('Viertelstunden ohne Float-Fehler', () => {
 test('2. Arbeitsplatz wird separat gezählt und ändert Plan/Saldo nicht', () => {
   const base = computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days: septDays(), carryInMinutes: 0 });
   const days = septDays();
-  days['2026-09-05'] = { baumschulen: 'FKK', night: 'NS' };
+  days['2026-09-05'] = { baumschulen: 'FKK', baumschulenHours: 6.5, night: 'NST', kreuzberg: 'FMM', kreuzbergHours: 4.25 };
   days['2026-09-06'] = { shift: 'F', baumschulen: 'FKK' };
   const r = toApiResult(computeMonth({ month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, days, carryInMinutes: 0 }));
   assert.equal(r.plan, 126);
   assert.equal(r.balance, toApiResult(base).balance);
-  assert.deepEqual(r.extras.baumschulen, { count: 2, hours: 13 });
-  assert.deepEqual(r.extras.night, { count: 1, hours: 0 }); // ohne Stunden: nur Anzahl
+  assert.deepEqual(r.extras.baumschulen, { count: 2 });
+  assert.deepEqual(r.extras.baumschulenHours, { hours: 6.5 });
+  assert.deepEqual(r.extras.kreuzberg, { count: 1 });
+  assert.deepEqual(r.extras.kreuzbergHours, { hours: 4.25 });
+  assert.deepEqual(r.extras.night, { count: 1 }); // Nächte werden gezählt
+  assert.equal(r.days[4].baumschulenHours, 6.5);
   assert.equal(r.days[4].baumschulen, 'FKK');
   assert.equal(r.days[5].shift, 'F');
   assert.equal(r.days[5].shiftHours, 0);
+});
+
+test('Mehrarbeit in Minuten (ältere Daten in Stunden werden weiter verstanden)', () => {
+  const r = toApiResult(computeMonth({
+    month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, carryInMinutes: 0,
+    days: { '2026-09-01': { overtimeMinutes: 45 }, '2026-09-02': { overtimeMinutes: 20 }, '2026-09-03': { overtime: 1.5 } },
+  }));
+  assert.equal(r.overtimeMinutes, 155);
+  assert.equal(r.overtime, 2.58); // 155 min = 2,58 h (Anzeige gerundet)
+  assert.equal(r.days[0].overtimeMinutes, 45);
+  assert.equal(r.days[2].overtimeMinutes, 90);
+  // Saldo exakt in Minuten: −132 h + 155 min
+  assert.equal(computeMonth({
+    month: '2026-09', dailyMinutes: D6, shiftCodes: SHIFT_CODES, carryInMinutes: 0,
+    days: { '2026-09-01': { overtimeMinutes: 45 }, '2026-09-02': { overtimeMinutes: 20 }, '2026-09-03': { overtime: 1.5 } },
+  }).balanceMinutes, -132 * 60 + 155);
 });

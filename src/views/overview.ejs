@@ -13,7 +13,7 @@
       <th>Mitarbeiter</th><th class="num">Std./Woche</th><th class="num">Soll</th><th class="num">Plan</th>
       <th class="num">Plan − Soll</th><th class="num">Mehrarbeit</th><th class="num">Ausgezahlt</th>
       <th class="num">Übertrag</th><th class="num">Saldo</th>
-      <% EXTRA_ROWS.forEach(function (row) { %><th class="num extra-col" title="2. Arbeitsplatz: Anzahl Dienste (Stunden)"><%= row.short %></th><% }) %>
+      <% EXTRA_LAYOUT.forEach(function (row) { %><th class="num extra-col" title="2. Arbeitsplatz"><%= row.type === 'code' ? row.short + ' (' + row.countLabel + ')' : row.short %></th><% }) %>
       <th class="no-print"></th>
     </tr>
   </thead>
@@ -29,13 +29,13 @@
         <td class="num"><%= fmtH(r.paidOut) %></td>
         <td class="num<%= r.carryIn !== null && r.carryIn < 0 ? ' neg' : '' %>"><%= fmtH(r.carryIn) %></td>
         <td class="num strong<%= r.balance !== null && r.balance < 0 ? ' neg' : '' %>"><%= fmtH(r.balance) %></td>
-        <% EXTRA_ROWS.forEach(function (row) { const ex = r.extras[row.field]; %>
-          <td class="num extra-col"><%= ex.count %><% if (ex.hours) { %> <span class="muted">(<%= fmtH(ex.hours) %> h)</span><% } %></td>
+        <% EXTRA_LAYOUT.forEach(function (row) { const ex = r.extras[row.field] || {}; %>
+          <td class="num extra-col"><%= row.type === 'code' ? (ex.count || 0) : fmtH(ex.hours || 0) %></td>
         <% }) %>
         <td class="no-print"><a href="/plan/<%= r.user.id %>/<%= year %>/<%= pad2(month) %>">Plan öffnen</a></td>
       </tr>
     <% }) %>
-    <% if (!rows.length) { %><tr><td colspan="<%= 10 + EXTRA_ROWS.length %>" class="muted">Keine aktiven Mitarbeiter.</td></tr><% } %>
+    <% if (!rows.length) { %><tr><td colspan="<%= 10 + EXTRA_LAYOUT.length %>" class="muted">Keine aktiven Mitarbeiter.</td></tr><% } %>
   </tbody>
 </table>
 </div>

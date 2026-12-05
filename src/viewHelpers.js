@@ -1,6 +1,6 @@
 // Formatierungshilfen für die EJS-Views (de-DE).
 import { MONTH_NAMES, WEEKDAY_SHORT, formatDateDe, monthLabel } from './domain/calendar.js';
-import { EXTRA_ROWS, SHIFT_ROWS } from './domain/shiftRows.js';
+import { EXTRA_LAYOUT, SHIFT_ROWS } from './domain/shiftRows.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** HTML-Escaping für Strings, die in Templates mit <%- %> zusammengesetzt werden. */
@@ -30,6 +30,6 @@ export function fmtDateTime(iso) {
 
 export const helpers = {
   fmtH, fmtInput, fmtDateTime, fmtDate: formatDateDe, monthLabel, MONTH_NAMES, WEEKDAY_SHORT,
-  esc, SHIFT_ROWS, EXTRA_ROWS,
+  esc, SHIFT_ROWS, EXTRA_LAYOUT,
   pad2: (n) => String(n).padStart(2, '0'),
 };

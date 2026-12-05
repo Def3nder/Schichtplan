@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { badRequest } from './services/errors.js';
 import { isValidMonthKey } from './domain/calendar.js';
+import { EXTRA_FIELDS, HOUR_ROWS } from './domain/shiftRows.js';
 
 /** "1,5" -> 1.5; "" / null / undefined -> null; Zahl bleibt Zahl; sonst NaN */
 export function parseDecimal(v) {
@@ -17,12 +18,22 @@ export function parseDecimal(v) {
 const isQuarter = (v) => Math.abs(v * 4 - Math.round(v * 4)) < 1e-9;
 const hasMax2Decimals = (v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
 
-export const overtimeSchema = z.preprocess(
+/** Stunden eines Tages (Mehrarbeit, Stunden 2. Arbeitsplatz): 0–24 in Schritten von 0,25. */
+export const dayHoursSchema = (label = 'Mehrarbeit') => z.preprocess(
   (v) => parseDecimal(v) ?? 0,
-  z.number('Mehrarbeit muss eine Zahl sein.')
-    .refine((v) => Number.isFinite(v), 'Mehrarbeit muss eine Zahl sein.')
-    .refine((v) => v >= 0 && v <= 24, 'Mehrarbeit muss zwischen 0 und 24 Stunden liegen.')
-    .refine(isQuarter, 'Mehrarbeit bitte in Schritten von 0,25 Stunden angeben.'),
+  z.number(`${label} muss eine Zahl sein.`)
+    .refine((v) => Number.isFinite(v), `${label} muss eine Zahl sein.`)
+    .refine((v) => v >= 0 && v <= 24, `${label} muss zwischen 0 und 24 Stunden liegen.`)
+    .refine(isQuarter, `${label} bitte in Schritten von 0,25 Stunden angeben.`),
+);
+
+/** Mehrarbeit eines Tages in ganzen Minuten (0–1440). */
+export const overtimeMinutesSchema = z.preprocess(
+  (v) => parseDecimal(v) ?? 0,
+  z.number('Mehrarbeit muss eine Zahl (Minuten) sein.')
+    .refine((v) => Number.isFinite(v), 'Mehrarbeit muss eine Zahl (Minuten) sein.')
+    .refine((v) => Number.isInteger(v), 'Mehrarbeit bitte in ganzen Minuten angeben (z. B. 30).')
+    .refine((v) => v >= 0 && v <= 1440, 'Mehrarbeit muss zwischen 0 und 1440 Minuten liegen.'),
 );
 
 export const hoursSchema = (label = 'Stunden', { min = 0, max = 10000 } = {}) => z.preprocess(
@@ -47,9 +58,9 @@ const versionSchema = z.coerce.number('Version fehlt.').int('Version fehlt.').mi
 
 export const patchDaySchema = z.object({
   shift: shiftSchema,
-  baumschulen: shiftSchema,
-  night: shiftSchema,
-  overtime: overtimeSchema.optional(),
+  ...Object.fromEntries(EXTRA_FIELDS.map((f) => [f, shiftSchema])),
+  overtimeMinutes: overtimeMinutesSchema.optional(),
+  ...Object.fromEntries(HOUR_ROWS.map((r) => [r.field, dayHoursSchema(r.fullLabel).optional()])),
   reason: reasonSchema,
   version: versionSchema,
 });

@@ -168,6 +168,9 @@ table.grid tr.extra-first > * { border-top: 3px double var(--grid-border); }
 table.grid tr.row-extra th.c-name { font-weight: 600; color: #3b4652; background: #f7f8fa; }
 table.grid tr.row-extra .c-hours { background: #f7f8fa; }
 table.grid tr.row-extra .c-rest { font-weight: 500; }
+table.grid tr.site-start > * { border-top: 2px solid var(--grid-border); }
+table.grid tr.row-extra-hours th.c-name { font-weight: 400; padding-left: 1.4rem !important; }
+table.grid tr.row-extra-hours th.c-name::before { content: "↳ "; color: var(--muted); }
 .shift-select option[value=""] { color: var(--muted); }
 
 /* Legende */
