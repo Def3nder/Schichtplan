@@ -1,4 +1,9 @@
+# Abhängigkeiten, Laufzeitdaten, Geheimnisse
 node_modules/
 data/
 .env
 *.log
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+/tmp/
